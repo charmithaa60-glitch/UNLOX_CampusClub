@@ -1,0 +1,217 @@
+{
+  "name": "CampusBuddy / StudentBuddy RAG Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "campus-chat",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Webhook (API Entry)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "campus-chat"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "e44c2759-fde3-4d43-ac80-cf58fb1b17b6",
+                    "leftValue": "={{ $json.body.role }}",
+                    "rightValue": "student",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "e44c2759-fde3-4d43-ac80-cf58fb1b17b6",
+                    "leftValue": "={{ $json.body.role }}",
+                    "rightValue": "teacher",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Switch Handle Role",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM schedules LIMIT 5;"
+      },
+      "id": "3",
+      "name": "Get Schedules (Mock Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.1,
+      "position": [650, 200]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are StudentBuddy. Use the following context to answer the user query: {{ $node[\"Get Schedules (Mock Postgres)\"].json }}",
+              "role": "system"
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "OpenAI (Student)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [900, 200]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM assignments LIMIT 5;"
+      },
+      "id": "5",
+      "name": "Get Assignments (Mock Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.1,
+      "position": [650, 400]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are CampusBuddy for Faculty. Use the following context to answer the user query about assignments: {{ $node[\"Get Assignments (Mock Postgres)\"].json }}",
+              "role": "system"
+            }
+          ]
+        }
+      },
+      "id": "6",
+      "name": "OpenAI (Faculty)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [900, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"reply\": \"{{ $json.text }}\"\n}",
+        "options": {}
+      },
+      "id": "7",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1150, 300]
+    }
+  ],
+  "connections": {
+    "Webhook (API Entry)": {
+      "main": [
+        [
+          {
+            "node": "Switch Handle Role",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Handle Role": {
+      "main": [
+        [
+          {
+            "node": "Get Schedules (Mock Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Assignments (Mock Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Schedules (Mock Postgres)": {
+      "main": [
+        [
+          {
+            "node": "OpenAI (Student)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Assignments (Mock Postgres)": {
+      "main": [
+        [
+          {
+            "node": "OpenAI (Faculty)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI (Student)": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI (Faculty)": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
