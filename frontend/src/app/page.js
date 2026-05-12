@@ -12,7 +12,7 @@ export default function DashboardPage() {
       if (!user) {
         router.push('/login');
       } else {
-        router.push(role === 'teacher' ? '/teacher-dashboard' : '/student-dashboard');
+        router.push(role === 'teacher' || role === 'lecturer' ? '/teacher-dashboard' : '/student-dashboard');
       }
     }
   }, [user, role, loading, router]);

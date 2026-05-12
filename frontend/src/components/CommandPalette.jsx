@@ -29,8 +29,14 @@ export default function CommandPalette() {
       }
     };
 
+    const handleTrigger = () => setIsOpen(true);
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('open-command-palette', handleTrigger);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('open-command-palette', handleTrigger);
+    };
   }, []);
 
   const commands = [
@@ -73,19 +79,19 @@ export default function CommandPalette() {
               animate={{ opacity: 1, scale: 1, y: 0 }} 
               exit={{ opacity: 0, scale: 0.95, y: -20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="mx-auto max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-100"
+              className="mx-auto max-w-xl glass-panel rounded-2xl shadow-2xl overflow-hidden"
             >
-              <div className="flex items-center px-4 py-4 border-b border-gray-100 bg-gray-50/50">
-                <Search className="w-5 h-5 text-gray-400 mr-3 shrink-0" />
+              <div className="flex items-center px-4 py-4 border-b border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-white/5">
+                <Search className="w-5 h-5 text-slate-400 mr-3 shrink-0" />
                 <input
                   type="text"
                   autoFocus
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Type a command or search... (Cmd+K)"
-                  className="flex-1 bg-transparent border-none outline-none text-gray-900 placeholder-gray-400"
+                  className="flex-1 bg-transparent border-none outline-none text-foreground placeholder-slate-400"
                 />
-                <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-gray-400 bg-white border border-gray-200 rounded shrink-0">
+                <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-slate-400 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded shrink-0">
                   ESC
                 </kbd>
               </div>
@@ -97,28 +103,28 @@ export default function CommandPalette() {
                       <button
                         key={cmd.id}
                         onClick={() => handleSelect(cmd.route)}
-                        className="w-full flex items-center justify-between px-4 py-3 text-left bg-transparent hover:bg-indigo-50 rounded-xl group transition-colors"
+                        className="w-full flex items-center justify-between px-4 py-3 text-left bg-transparent hover:bg-primary/5 dark:hover:bg-white/5 rounded-xl group transition-colors"
                       >
                         <div className="flex items-center gap-3">
-                          <cmd.icon className="w-5 h-5 text-gray-400 group-hover:text-indigo-600 transition-colors" />
-                          <span className="font-medium text-gray-700 group-hover:text-indigo-900">{cmd.name}</span>
+                          <cmd.icon className="w-5 h-5 text-slate-400 group-hover:text-primary transition-colors" />
+                          <span className="font-medium text-slate-700 dark:text-slate-300 group-hover:text-foreground">{cmd.name}</span>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-indigo-400 opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 transition-all" />
+                        <ArrowRight className="w-4 h-4 text-primary opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 transition-all" />
                       </button>
                     ))}
                   </div>
                 ) : (
                   <div className="p-8 text-center">
-                    <p className="text-gray-500 font-medium">No results found for &quot;{query}&quot;</p>
+                    <p className="text-slate-500 font-medium">No results found for &quot;{query}&quot;</p>
                   </div>
                 )}
               </div>
               
-              <div className="px-4 py-3 bg-gray-50 text-xs text-gray-500 font-medium flex justify-between border-t border-gray-100">
+              <div className="px-4 py-3 bg-slate-50 dark:bg-white/5 text-xs text-slate-500 font-medium flex justify-between border-t border-slate-200 dark:border-white/5">
                 <span>Use keyboard to navigate</span>
                 <span className="flex gap-3">
-                  <span><kbd className="bg-white px-1.5 py-0.5 rounded border shadow-sm mx-1">↑</kbd><kbd className="bg-white px-1.5 py-0.5 rounded border shadow-sm">↓</kbd> to navigate</span>
-                  <span><kbd className="bg-white px-1.5 py-0.5 rounded border shadow-sm ml-1">↵</kbd> to select</span>
+                  <span><kbd className="bg-white dark:bg-white/5 px-1.5 py-0.5 rounded border border-slate-200 dark:border-white/10 shadow-sm mx-1">↑</kbd><kbd className="bg-white dark:bg-white/5 px-1.5 py-0.5 rounded border border-slate-200 dark:border-white/10 shadow-sm">↓</kbd> to navigate</span>
+                  <span><kbd className="bg-white dark:bg-white/5 px-1.5 py-0.5 rounded border border-slate-200 dark:border-white/10 shadow-sm ml-1">↵</kbd> to select</span>
                 </span>
               </div>
             </motion.div>

@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { Save, Edit3, Mail, Building2, GraduationCap, User as UserIcon } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
-const API = 'http://localhost:5000/api';
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 export default function ProfilePage() {
   const { role, user } = useAuth();

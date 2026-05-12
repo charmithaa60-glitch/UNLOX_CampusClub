@@ -2,8 +2,10 @@
 import { useRef, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useTheme } from '@/context/ThemeContext';
 
 function Particles() {
+  const { theme } = useTheme();
   const count = 40; // Reduced from 60 for better performance
   const mesh = useRef(null);
   
@@ -57,8 +59,8 @@ function Particles() {
     <instancedMesh ref={mesh} args={[null, null, count]}>
       <dodecahedronGeometry args={[0.2, 0]} />
       <meshPhysicalMaterial 
-        color="#818CF8" 
-        emissive="#4338CA"
+        color={theme === 'dark' ? "#818CF8" : "#4F46E5"} 
+        emissive={theme === 'dark' ? "#4338CA" : "#818CF8"}
         emissiveIntensity={0.5}
         roughness={0.2} 
         transmission={0.9} 
@@ -69,12 +71,13 @@ function Particles() {
 }
 
 export default function ParticlesBackground() {
+  const { theme } = useTheme();
   return (
-    <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden opacity-50 mix-blend-screen">
+    <div className={`fixed inset-0 z-0 pointer-events-none overflow-hidden transition-opacity duration-1000 ${theme === 'dark' ? 'opacity-50 mix-blend-screen' : 'opacity-20 mix-blend-multiply'}`}>
       <Canvas camera={{ position: [0, 0, 15], fov: 75 }} dpr={[1, 1.5]} performance={{ min: 0.5 }}>
-        <ambientLight intensity={0.5} />
-        <pointLight position={[10, 10, 10]} intensity={1} color="#6366F1" />
-        <pointLight position={[-10, -10, -10]} intensity={0.5} color="#38BDF8" />
+        <ambientLight intensity={theme === 'dark' ? 0.5 : 1} />
+        <pointLight position={[10, 10, 10]} intensity={1} color={theme === 'dark' ? "#6366F1" : "#4F46E5"} />
+        <pointLight position={[-10, -10, -10]} intensity={0.5} color={theme === 'dark' ? "#38BDF8" : "#818CF8"} />
         <Particles />
       </Canvas>
     </div>

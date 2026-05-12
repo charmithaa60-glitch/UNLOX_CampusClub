@@ -1,134 +1,212 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Plus, Edit3, Trash2, X, Check, ArrowUpDown, Calendar, AlertTriangle, FileText, Search, Users, LayoutDashboard, Bookmark } from 'lucide-react';
+import { Plus, Edit3, Trash2, X, Check, ArrowUpDown, Calendar, AlertTriangle, Bookmark, Loader2, Target, Sparkles, Download, Eye, FileText, ExternalLink } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useAuth } from '@/context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-
-const API = 'http://localhost:5000/api';
+import { api } from '@/services/api';
 
 export default function AssignmentsRoute() {
-  const { role, loading } = useAuth();
+  const { role, loading: authLoading, user } = useAuth();
   
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-3 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" /></div>;
+  if (authLoading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-3 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" /></div>;
+  if (!user) return <div className="p-8 text-center">Please login to view assignments.</div>;
   
-  if (role === 'teacher') return <TeacherAssignments />;
+  if (role === 'teacher' || role === 'lecturer') return <TeacherAssignments />;
   return <StudentAssignments />;
 }
 
 // -------------------------------------------------------------------------------- //
 // TEACHER VIEW
 // -------------------------------------------------------------------------------- //
-const emptyTeacherForm = { course: '', title: '', description: '', due_date: '', priority: 'Medium', status: 'Pending' };
+const emptyTeacherForm = { 
+  subject: '', 
+  title: '', 
+  description: '', 
+  due_date: '', 
+  priority: 'Medium', 
+  target_semester: '', 
+  target_department: '',
+  max_marks: 100 
+};
 
 function TeacherAssignments() {
   const [assignments, setAssignments] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyTeacherForm);
+  const [files, setFiles] = useState([]);
   const [editId, setEditId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const load = async () => {
     try {
-      const data = await fetch(`${API}/assignments`).then(r => r.json());
+      const data = await api.getAssignments('teacher');
       setAssignments(data);
-    } catch { console.log('API unavailable'); }
+    } catch (err) { console.error('Failed to load assignments:', err); }
     setLoading(false);
   };
 
   useEffect(() => { load(); }, []);
 
+  const handleFileChange = (e) => {
+    const selectedFiles = Array.from(e.target.files);
+    setFiles(prev => [...prev, ...selectedFiles]);
+  };
+
+  const removeFile = (index) => {
+    setFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
+    setUploadProgress(10);
     try {
+      const formData = new FormData();
+      Object.keys(form).forEach(key => formData.append(key, form[key]));
+      files.forEach(file => formData.append('files', file));
+
+      setUploadProgress(30);
+      let resData;
       if (editId) {
-        const res = await fetch(`${API}/assignments/${editId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
-        const updated = await res.json();
-        setAssignments(prev => prev.map(a => a.id === editId ? updated : a));
+        // Edit logic - for simplicity in this demo, we'll focus on creation with files
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/assignments/${editId}`, {
+          method: 'PUT',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          },
+          body: JSON.stringify(form)
+        });
+        resData = await res.json();
+        setAssignments(prev => prev.map(a => a._id === editId ? resData : a));
       } else {
-        const res = await fetch(`${API}/assignments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
-        const created = await res.json();
-        setAssignments(prev => [...prev, created]);
+        setUploadProgress(50);
+        resData = await api.createAssignmentWithFiles(formData);
+        setUploadProgress(100);
+        setAssignments(prev => [resData, ...prev]);
       }
-    } catch { console.log('API error'); }
-    setShowModal(false);
-    setForm(emptyTeacherForm);
-    setEditId(null);
+
+      setTimeout(() => {
+        setShowModal(false);
+        setForm(emptyTeacherForm);
+        setFiles([]);
+        setEditId(null);
+        setUploadProgress(0);
+      }, 500);
+
+    } catch (err) { 
+      alert(err.message);
+      setUploadProgress(0);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleEdit = (item) => {
-    setForm({ course: item.course, title: item.title, description: item.description || '', due_date: item.due_date, priority: item.priority || 'Medium', status: item.status });
-    setEditId(item.id);
+    setForm({ 
+      subject: item.subject, 
+      title: item.title, 
+      description: item.description || '', 
+      due_date: item.due_date.split('T')[0], 
+      priority: item.priority || 'Medium',
+      target_semester: item.target_semester,
+      target_department: item.target_department,
+      max_marks: item.max_marks || 100
+    });
+    setEditId(item._id);
+    setFiles([]); // For edit, we might want to show existing files, but starting fresh for now
     setShowModal(true);
   };
 
   const handleDelete = async (id) => {
+    if (!confirm('Execute deletion protocol for this assignment? All associated files will be purged.')) return;
     try {
-      await fetch(`${API}/assignments/${id}`, { method: 'DELETE' });
-      setAssignments(prev => prev.filter(a => a.id !== id));
-    } catch { console.log('API error'); }
+      await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/assignments/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      setAssignments(prev => prev.filter(a => a._id !== id));
+    } catch (err) { console.error('Delete failed:', err); }
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-3 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" /></div>;
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center h-64 gap-3">
+      <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      <p className="text-xs font-bold text-slate-500 uppercase tracking-widest animate-pulse">Syncing Assignment Vault...</p>
+    </div>
+  );
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 animate-fade-in">
-      
-      <div className="flex items-center justify-between flex-wrap gap-4 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+    <div className="max-w-6xl mx-auto space-y-6 animate-fade-in pb-12">
+      <div className="flex items-center justify-between flex-wrap gap-4 glass-panel p-6 rounded-[2rem] shadow-xl">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-indigo-100 rounded-2xl flex items-center justify-center">
-            <Bookmark className="w-6 h-6 text-indigo-600" />
+          <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center">
+            <Bookmark className="w-6 h-6 text-primary" />
           </div>
           <div>
-            <h2 className="text-2xl font-black text-gray-900 tracking-tight">Assignment Management</h2>
-            <p className="text-sm font-medium text-gray-500">Create and monitor coursework for your students.</p>
+            <h2 className="text-2xl font-black text-foreground tracking-tight">Assignment Command</h2>
+            <p className="text-sm font-medium text-slate-500">Deploy and manage coursework with attached materials.</p>
           </div>
         </div>
-        <button onClick={() => { setForm(emptyTeacherForm); setEditId(null); setShowModal(true); }} className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-indigo-600/20 active:scale-95 transition-all flex items-center gap-2">
+        <button onClick={() => { setForm(emptyTeacherForm); setEditId(null); setFiles([]); setShowModal(true); }} 
+          className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-primary/20 active:scale-95 transition-all flex items-center gap-2">
           <Plus className="w-5 h-5" /> Create Assignment
         </button>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="glass-panel rounded-[2rem] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-gray-50/50 border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500 font-bold">
-                <th className="p-4 pl-6">Assignment Details</th>
-                <th className="p-4">Course</th>
+              <tr className="bg-slate-50 dark:bg-white/2 border-b border-slate-200 dark:border-white/5 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                <th className="p-4 pl-8">Assignment Details</th>
+                <th className="p-4">Target Audience</th>
                 <th className="p-4">Due Date</th>
-                <th className="p-4 text-right pr-6">Actions</th>
+                <th className="p-4 text-right pr-8">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {assignments.map(a => (
-                <tr key={a.id} className="hover:bg-gray-50/50 transition-colors group">
-                  <td className="p-4 pl-6">
-                    <p className="font-bold text-gray-900">{a.title}</p>
-                    {a.description && <p className="text-xs font-medium text-gray-500 mt-1 line-clamp-1 max-w-md">{a.description}</p>}
+                <tr key={a._id} className="hover:bg-slate-50 dark:hover:bg-white/[0.01] transition-colors group">
+                  <td className="p-4 pl-8">
+                    <p className="font-bold text-foreground">{a.title}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[10px] font-black text-primary uppercase tracking-widest">{a.subject}</span>
+                      {a.attachments?.length > 0 && (
+                        <span className="flex items-center gap-1 text-[9px] font-bold text-slate-400">
+                           • <Target className="w-3 h-3" /> {a.attachments.length} files
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="p-4">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100/50">
-                      {a.course}
-                    </span>
+                    <div className="flex flex-col gap-1">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-primary/5 text-primary text-[10px] font-bold border border-primary/10 w-fit">
+                        {a.target_department}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter">{a.target_semester}th Semester</span>
+                    </div>
                   </td>
                   <td className="p-4">
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-gray-600">
-                      <Calendar className="w-4 h-4 text-gray-400" />
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-slate-500">
+                      <Calendar className="w-4 h-4 text-slate-400" />
                       {new Date(a.due_date).toLocaleDateString()}
                     </div>
                   </td>
-                  <td className="p-4 pr-6 text-right">
+                  <td className="p-4 pr-8 text-right">
                     <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button onClick={() => handleEdit(a)} className="p-2 bg-white border border-gray-200 text-gray-600 hover:border-indigo-300 hover:text-indigo-600 rounded-lg shadow-sm transition-all"><Edit3 className="w-4 h-4" /></button>
-                      <button onClick={() => handleDelete(a.id)} className="p-2 bg-white border border-gray-200 text-gray-600 hover:border-red-300 hover:text-red-600 rounded-lg shadow-sm transition-all"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => handleEdit(a)} className="p-2 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5 text-slate-500 hover:text-primary rounded-lg shadow-sm transition-all"><Edit3 className="w-4 h-4" /></button>
+                      <button onClick={() => handleDelete(a._id)} className="p-2 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5 text-slate-500 hover:text-red-500 rounded-lg shadow-sm transition-all"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   </td>
                 </tr>
               ))}
               {assignments.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="p-8 text-center text-gray-500 font-medium">No active assignments to display.</td>
+                  <td colSpan={4} className="p-12 text-center text-slate-500 font-medium italic">No assignments deployed to the network.</td>
                 </tr>
               )}
             </tbody>
@@ -137,42 +215,179 @@ function TeacherAssignments() {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm" onClick={() => setShowModal(false)}>
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-[2rem] p-6 w-full max-w-lg shadow-2xl border border-gray-100" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-black text-gray-900">{editId ? 'Edit Assignment' : 'New Assignment'}</h3>
-              <button onClick={() => setShowModal(false)} className="p-2 rounded-xl bg-gray-50 text-gray-500 hover:bg-gray-100"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="text-sm font-bold text-gray-700 block mb-1.5">Assignment Title</label>
-                <input required value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-medium" placeholder="e.g. Midterm Project Phase 1" />
-              </div>
-              <div>
-                <label className="text-sm font-bold text-gray-700 block mb-1.5">Course Name</label>
-                <input required value={form.course} onChange={e => setForm({...form, course: e.target.value})} className="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-medium" placeholder="e.g. CS201 Data Structures" />
-              </div>
-              <div>
-                <label className="text-sm font-bold text-gray-700 block mb-1.5">Description (Optional)</label>
-                <textarea rows={3} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-medium resize-none" placeholder="Provide assignment instructions here..." />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-bold text-gray-700 block mb-1.5">Due Date</label>
-                  <input type="date" required value={form.due_date} onChange={e => setForm({...form, due_date: e.target.value})} className="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-medium text-gray-700" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md" onClick={() => setShowModal(false)}>
+          <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} 
+            className="bg-background dark:bg-slate-900 rounded-[2.5rem] p-8 w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-white/10 max-h-[95vh] overflow-y-auto relative" 
+            onClick={e => e.stopPropagation()}>
+            
+            <div className="flex items-center justify-between mb-8">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-primary rounded-2xl flex items-center justify-center text-white shadow-lg shadow-primary/20">
+                  {editId ? <Edit3 className="w-6 h-6" /> : <Plus className="w-6 h-6" />}
                 </div>
                 <div>
-                  <label className="text-sm font-bold text-gray-700 block mb-1.5">Priority</label>
-                  <select value={form.priority} onChange={e => setForm({...form, priority: e.target.value})} className="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
+                  <h3 className="text-2xl font-black text-foreground">{editId ? 'Modify Strategy' : 'Initialize Session'}</h3>
+                  <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">Assignment Parameters</p>
+                </div>
+              </div>
+              <button onClick={() => setShowModal(false)} className="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-500 hover:text-foreground transition-all"><X className="w-6 h-6" /></button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-2 gap-6">
+                <div className="col-span-2">
+                  <label htmlFor="mission-title" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-1">Mission Title</label>
+                  <input 
+                    id="mission-title"
+                    required 
+                    autoComplete="off"
+                    value={form.title} 
+                    onChange={e => setForm(prev => ({...prev, title: e.target.value}))} 
+                    className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none transition-all font-bold text-foreground relative z-10" 
+                    placeholder="e.g. Quantum Computing Research Phase 1" 
+                  />
+                </div>
+                
+                <div>
+                  <label htmlFor="mission-subject" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-1">Subject</label>
+                  <input 
+                    id="mission-subject"
+                    required 
+                    value={form.subject} 
+                    onChange={e => setForm(prev => ({...prev, subject: e.target.value}))} 
+                    className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none transition-all font-bold text-foreground relative z-10" 
+                    placeholder="e.g. Physics II" 
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="mission-priority" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-1">Priority Index</label>
+                  <select 
+                    id="mission-priority"
+                    value={form.priority} 
+                    onChange={e => setForm(prev => ({...prev, priority: e.target.value}))} 
+                    className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none font-bold text-foreground relative z-10">
                     <option>Low</option>
                     <option>Medium</option>
                     <option>High</option>
                   </select>
                 </div>
+
+                <div>
+                  <label htmlFor="mission-semester" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-1">Target Semester</label>
+                  <select 
+                    id="mission-semester"
+                    required 
+                    value={form.target_semester} 
+                    onChange={e => setForm(prev => ({...prev, target_semester: e.target.value}))} 
+                    className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none font-bold text-foreground relative z-10">
+                    <option value="">Select Sem</option>
+                    {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s}>{s}th Semester</option>)}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="mission-dept" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-1">Department</label>
+                  <select 
+                    id="mission-dept"
+                    required 
+                    value={form.target_department} 
+                    onChange={e => setForm(prev => ({...prev, target_department: e.target.value}))} 
+                    className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none font-bold text-foreground relative z-10">
+                    <option value="">Select Dept</option>
+                    {['AIML', 'CSE', 'ECE', 'ISE', 'MECH', 'CIVIL'].map(d => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+
+                <div className="col-span-2">
+                  <label htmlFor="mission-deadline" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-1">Deadline Horizon</label>
+                  <input 
+                    id="mission-deadline"
+                    type="date" 
+                    required 
+                    value={form.due_date} 
+                    onChange={e => setForm(prev => ({...prev, due_date: e.target.value}))} 
+                    className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none font-bold text-foreground relative z-10" 
+                  />
+                </div>
+
+                <div className="col-span-2">
+                  <label htmlFor="mission-desc" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-1">Mission Intelligence (Description)</label>
+                  <textarea 
+                    id="mission-desc"
+                    rows={3} 
+                    value={form.description} 
+                    onChange={e => setForm(prev => ({...prev, description: e.target.value}))} 
+                    className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none transition-all font-bold text-foreground resize-none relative z-10" 
+                    placeholder="Enter strategic instructions..." 
+                  />
+                </div>
+
+                {/* Futuristic Upload Zone */}
+                <div className="col-span-2">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-1">Tactical Material Attachments</label>
+                  <div className="relative group">
+                    <input type="file" multiple onChange={handleFileChange} className="hidden" id="file-upload" />
+                    <label htmlFor="file-upload" className="flex flex-col items-center justify-center w-full h-32 px-4 transition-all bg-primary/5 border-2 border-dashed border-primary/30 rounded-2xl cursor-pointer hover:bg-primary/10 hover:border-primary group-hover:scale-[1.01]">
+                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                        <Plus className="w-8 h-8 text-primary mb-2 animate-bounce" />
+                        <p className="text-sm font-bold text-foreground">Drag & Drop or <span className="text-primary underline">Browse Files</span></p>
+                        <p className="text-[10px] text-slate-500 mt-1 uppercase font-bold tracking-widest">PDF, DOCX, IMG (MAX 10MB)</p>
+                      </div>
+                    </label>
+                  </div>
+                  
+                  {/* File List */}
+                  <AnimatePresence>
+                    {files.length > 0 && (
+                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mt-4 space-y-2">
+                        {files.map((file, i) => (
+                          <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+                                <Bookmark className="w-4 h-4 text-primary" />
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-foreground truncate max-w-[200px]">{file.name}</p>
+                                <p className="text-[9px] text-slate-500 font-bold">{(file.size / 1024).toFixed(1)} KB</p>
+                              </div>
+                            </div>
+                            <button type="button" onClick={() => removeFile(i)} className="p-1.5 hover:text-red-500 text-slate-400"><X className="w-4 h-4" /></button>
+                          </div>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
-              <div className="flex gap-3 pt-4 border-t border-gray-100 mt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-3.5 rounded-xl border-2 border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors">Cancel</button>
-                <button type="submit" className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3.5 rounded-xl text-sm font-bold shadow-lg shadow-indigo-600/20 active:scale-95 transition-all">{editId ? 'Save Changes' : 'Publish Assignment'}</button>
+
+              {/* Progress Bar */}
+              {submitting && (
+                <div className="space-y-2">
+                  <div className="flex justify-between text-[10px] font-black text-primary uppercase tracking-widest">
+                    <span>UPLOADING PROTOCOL...</span>
+                    <span>{uploadProgress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden">
+                    <motion.div initial={{ width: 0 }} animate={{ width: `${uploadProgress}%` }} className="h-full bg-primary shadow-[0_0_10px_var(--primary-glow)]" />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex gap-4 pt-4">
+                <button type="button" onClick={() => setShowModal(false)} 
+                  className="flex-1 py-4 rounded-2xl border border-slate-200 dark:border-white/10 text-xs font-black text-slate-500 hover:bg-slate-50 dark:hover:bg-white/5 transition-all uppercase tracking-widest">
+                  Abort
+                </button>
+                <button type="submit" disabled={submitting} 
+                  className="flex-[2] bg-primary hover:bg-primary/90 text-white py-4 rounded-2xl text-xs font-black shadow-2xl shadow-primary/30 active:scale-95 transition-all uppercase tracking-widest flex justify-center items-center gap-2">
+                  {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : (
+                    <>
+                      <Sparkles className="w-5 h-5" />
+                      {editId ? 'UPDATE SESSION' : 'FINALIZE DEPLOYMENT'}
+                    </>
+                  )}
+                </button>
               </div>
             </form>
           </motion.div>
@@ -183,21 +398,19 @@ function TeacherAssignments() {
 }
 
 // -------------------------------------------------------------------------------- //
-// STUDENT VIEW (Original Gamified Tracker)
+// STUDENT VIEW
 // -------------------------------------------------------------------------------- //
 function StudentAssignments() {
   const [assignments, setAssignments] = useState([]);
   const [sortBy, setSortBy] = useState('due_date');
   const [loading, setLoading] = useState(true);
+  const [previewFile, setPreviewFile] = useState(null);
   
-  // FEATURE 7: COLLABORATION MODE
-  const [activeTab, setActiveTab] = useState('tasks'); // 'tasks' or 'groups'
-
   const load = async () => {
     try {
-      const data = await fetch(`${API}/assignments`).then(r => r.json());
+      const data = await api.getAssignments('student');
       setAssignments(data);
-    } catch { console.log('API unavailable'); }
+    } catch (err) { console.error('Failed to load assignments:', err); }
     setLoading(false);
   };
 
@@ -209,178 +422,178 @@ function StudentAssignments() {
       const order = { High: 0, Medium: 1, Low: 2 };
       return order[a.priority] - order[b.priority];
     }
-    return a.course.localeCompare(b.course);
+    return a.subject.localeCompare(b.subject);
   });
 
-  const toggleComplete = async (item) => {
-    const newStatus = item.status === 'Completed' ? 'Pending' : 'Completed';
-    try {
-      await fetch(`${API}/assignments/${item.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...item, status: newStatus }) });
-      setAssignments(prev => prev.map(a => a.id === item.id ? { ...a, status: newStatus } : a));
-      
-      if (newStatus === 'Completed') {
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: ['#6366F1', '#38BDF8', '#10B981', '#F59E0B']
-        });
-      }
-    } catch { console.log('API error'); }
+  const toggleComplete = (item) => {
+    confetti({
+      particleCount: 100,
+      spread: 70,
+      origin: { y: 0.6 },
+      colors: ['#6366F1', '#38BDF8', '#10B981', '#F59E0B']
+    });
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-3 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" /></div>;
+  const getFullUrl = (url) => {
+    if (!url) return '';
+    const base = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5000';
+    return `${base}${url}`;
+  };
 
-  const pending = sorted.filter(a => a.status === 'Pending');
-  const completed = sorted.filter(a => a.status === 'Completed');
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center h-64 gap-3">
+      <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      <p className="text-xs font-bold text-slate-500 uppercase tracking-widest animate-pulse">Syncing Assignment Vault...</p>
+    </div>
+  );
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
+    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in pb-12">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-gray-900 tracking-tight">Assignment Tracker</h2>
-          <p className="text-sm font-medium text-gray-500 mt-1">{pending.length} pending · {completed.length} completed</p>
+          <h2 className="text-3xl font-black text-foreground tracking-tight">Assignment Tracker</h2>
+          <p className="text-sm font-medium text-slate-500 mt-1">{assignments.length} strategic missions assigned</p>
         </div>
         
-        {/* FEATURE 7: TABS */}
-        <div className="bg-gray-100/80 p-1.5 rounded-xl border border-gray-200/50 flex gap-1 w-full sm:w-auto overflow-hidden">
-          <button 
-            onClick={() => setActiveTab('tasks')}
-            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${activeTab === 'tasks' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-          >
-            <Bookmark className="w-4 h-4" /> My Tasks
-          </button>
-          <button 
-            onClick={() => setActiveTab('groups')}
-            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${activeTab === 'groups' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-gray-500 hover:text-gray-700 hover:bg-white/50'}`}
-          >
-            <Users className="w-4 h-4" /> Study Groups
-          </button>
+        <div className="flex items-center gap-2 glass-panel rounded-2xl px-4 py-2.5 shadow-sm">
+          <ArrowUpDown className="w-4 h-4 text-slate-400" />
+          <select value={sortBy} onChange={e => setSortBy(e.target.value)} className="text-sm bg-transparent outline-none text-slate-600 dark:text-slate-300 font-bold">
+            <option value="due_date">Sort by Deadline</option>
+            <option value="priority">Sort by Priority</option>
+            <option value="subject">Sort by Subject</option>
+          </select>
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
-        {activeTab === 'tasks' ? (
-          <motion.div key="tasks" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="space-y-6">
-            <div className="flex justify-end">
-              <div className="flex items-center gap-2 bg-white rounded-xl px-3 py-2 shadow-sm border border-gray-100">
-                <ArrowUpDown className="w-4 h-4 text-gray-400" />
-                <select value={sortBy} onChange={e => setSortBy(e.target.value)} className="text-sm bg-transparent outline-none text-gray-600 font-medium">
-                  <option value="due_date">Sort by Due Date</option>
-                  <option value="priority">Sort by Priority</option>
-                  <option value="course">Sort by Course</option>
-                </select>
-              </div>
-            </div>
+      <div className="space-y-4 stagger-children">
+        {sorted.map(a => {
+          const dueDate = new Date(a.due_date);
+          const daysLeft = Math.ceil((dueDate - new Date()) / (1000 * 60 * 60 * 24));
+          const urgent = daysLeft <= 3 && daysLeft >= 0;
+          const overdue = daysLeft < 0;
 
-            <div className="space-y-3 stagger-children">
-              {pending.map(a => {
-                const dueDate = new Date(a.due_date);
-                const daysLeft = Math.ceil((dueDate - new Date()) / (1000 * 60 * 60 * 24));
-                const urgent = daysLeft <= 3 && daysLeft >= 0;
-                const overdue = daysLeft < 0;
-
-                return (
-                  <div key={a.id} className={`bg-white rounded-2xl p-4 shadow-sm border transition-all hover:shadow-md group ${
-                    overdue ? 'border-red-200' : urgent ? 'border-amber-200' : 'border-gray-100'
-                  }`}>
-                    <div className="flex items-start gap-4">
-                      <button onClick={() => toggleComplete(a)} className="mt-1 w-6 h-6 rounded-lg border-[3px] border-gray-200 hover:border-indigo-500 hover:bg-indigo-50 transition-all flex items-center justify-center shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <h4 className="font-bold text-gray-900">{a.title}</h4>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${a.priority === 'High' ? 'bg-red-100 text-red-700' : a.priority === 'Medium' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                            {a.priority}
-                          </span>
-                        </div>
-                        {a.description && <p className="text-xs text-gray-500 font-medium mb-2">{a.description}</p>}
-                        <div className="flex items-center gap-4 text-xs font-bold text-gray-500 bg-gray-50 px-3 py-2 rounded-lg w-fit">
-                          <span className="flex items-center gap-1.5 text-indigo-700"><Bookmark className="w-3.5 h-3.5" />{a.course}</span>
-                          <span className="flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5" />
-                            {dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                          </span>
-                          {(urgent || overdue) && (
-                            <span className={`flex items-center gap-1 font-black ${overdue ? 'text-red-500' : 'text-amber-500'}`}>
-                              <AlertTriangle className="w-3.5 h-3.5" />
-                              {overdue ? 'OVERDUE' : `${daysLeft} DAYS LEFT`}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+          return (
+            <motion.div layout key={a._id} 
+              className={`glass-panel rounded-[2rem] p-6 shadow-sm border-2 transition-all hover:shadow-xl group ${
+              overdue ? 'border-red-500/20' : urgent ? 'border-amber-500/20' : 'border-slate-200/50 dark:border-white/5'
+            }`}>
+              <div className="flex flex-col sm:flex-row items-start gap-6">
+                <button onClick={() => toggleComplete(a)} 
+                  className="mt-1 w-8 h-8 rounded-xl border-[3px] border-slate-200 dark:border-white/10 hover:border-primary hover:bg-primary/5 transition-all flex items-center justify-center shrink-0 group-hover:scale-110 active:scale-90" />
+                
+                <div className="flex-1 min-w-0 space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <h4 className="text-xl font-black text-foreground">{a.title}</h4>
+                    <span className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest ${
+                      a.priority === 'High' ? 'bg-red-500/10 text-red-500' : 
+                      a.priority === 'Medium' ? 'bg-amber-500/10 text-amber-500' : 
+                      'bg-emerald-500/10 text-emerald-500'
+                    }`}>
+                      {a.priority} Priority
+                    </span>
                   </div>
-                );
-              })}
-              {pending.length === 0 && (
-                <div className="bg-emerald-50 border border-emerald-100 rounded-3xl p-8 text-center">
-                  <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-4"><Check className="w-8 h-8" /></div>
-                  <h3 className="text-lg font-bold text-emerald-900 mb-1">You are all caught up!</h3>
-                  <p className="text-sm font-medium text-emerald-600/80">Great job staying on top of your assignments.</p>
-                </div>
-              )}
-            </div>
 
-            {completed.length > 0 && (
-              <div className="mt-8">
-                <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                  Completed <span className="bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full">{completed.length}</span>
-                </h3>
-                <div className="space-y-2">
-                  {completed.map(a => (
-                    <div key={a.id} className="bg-white/50 backdrop-blur-sm rounded-2xl p-4 border border-gray-100/50 group hover:bg-white transition-colors">
-                      <div className="flex items-center gap-3">
-                        <button onClick={() => toggleComplete(a)} className="w-6 h-6 rounded-lg bg-emerald-500 shadow-md shadow-emerald-500/20 flex items-center justify-center shrink-0 border border-emerald-600">
-                          <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
-                        </button>
-                        <div className="flex-1">
-                          <p className="text-sm font-bold text-gray-400 line-through decoration-gray-300">{a.title}</p>
-                          <p className="text-xs font-medium text-gray-300">{a.course}</p>
+                  {a.description && <p className="text-sm text-slate-500 font-medium leading-relaxed">{a.description}</p>}
+
+                  {/* Attachments Section */}
+                  {a.attachments?.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {a.attachments.map((file, i) => (
+                        <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 group/file transition-all hover:border-primary/50">
+                          <FileText className="w-4 h-4 text-primary" />
+                          <span className="text-xs font-bold text-slate-600 dark:text-slate-400 truncate max-w-[120px]">{file.name}</span>
+                          <div className="flex gap-1 ml-1">
+                            <button onClick={() => setPreviewFile(file)} className="p-1 hover:text-primary transition-colors"><Eye className="w-3.5 h-3.5" /></button>
+                            <a href={getFullUrl(file.url)} download={file.name} className="p-1 hover:text-primary transition-colors"><Download className="w-3.5 h-3.5" /></a>
+                          </div>
                         </div>
-                      </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-4 text-[10px] font-black text-slate-400 pt-4 border-t border-slate-100 dark:border-white/5 uppercase tracking-widest">
+                    <span className="flex items-center gap-2 text-primary bg-primary/5 px-2 py-1 rounded-md"><Bookmark className="w-3.5 h-3.5" />{a.subject}</span>
+                    <span className="flex items-center gap-2"><Users className="w-3.5 h-3.5" />{a.lecturer?.name || 'Faculty'}</span>
+                    <span className={`flex items-center gap-2 ${overdue ? 'text-red-500' : urgent ? 'text-amber-500' : ''}`}>
+                      <Calendar className="w-3.5 h-3.5" />
+                      {overdue ? 'EXPIRED' : `${dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
+                    </span>
+                    {(urgent || overdue) && (
+                      <span className={`flex items-center gap-1.5 px-2 py-1 rounded-md ${overdue ? 'bg-red-500/10 text-red-500' : 'bg-amber-500/10 text-amber-500'}`}>
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        {overdue ? 'MISSION FAILED' : `${daysLeft} DAYS UNTIL HORIZON`}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-            )}
-          </motion.div>
-        ) : (
-          <motion.div key="groups" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
-            <div className="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm text-center">
-              <div className="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <Users className="w-8 h-8" />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">CS201 Final Project Group</h3>
-              <p className="text-sm text-gray-500 mb-6 max-w-md mx-auto">You share 3 tasks with Sarah and David. Collaborate on shared documents and track group progress.</p>
+            </motion.div>
+          );
+        })}
+
+        {assignments.length === 0 && (
+          <div className="glass-panel border-dashed border-primary/20 rounded-[3rem] p-16 text-center">
+            <div className="w-20 h-20 bg-primary/5 text-primary/20 rounded-[2rem] flex items-center justify-center mx-auto mb-6 border border-primary/10">
+              <Sparkles className="w-10 h-10" />
+            </div>
+            <h3 className="text-2xl font-black text-foreground mb-2 tracking-tight">No Active Missions</h3>
+            <p className="text-sm font-medium text-slate-500 max-w-sm mx-auto">Your tactical roadmap is clear. No assignments have been deployed for your sector yet.</p>
+          </div>
+        )}
+      </div>
+
+      {/* Preview Modal */}
+      <AnimatePresence>
+        {previewFile && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-lg" onClick={() => setPreviewFile(null)}>
+            <motion.div initial={{ opacity: 0, scale: 0.9, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: 40 }}
+              className="bg-background dark:bg-slate-900 rounded-[2.5rem] w-full max-w-5xl h-[85vh] overflow-hidden shadow-2xl border border-slate-200 dark:border-white/10 flex flex-col"
+              onClick={e => e.stopPropagation()}>
               
-              <div className="flex justify-center gap-2 mb-6">
-                <div className="w-10 h-10 rounded-full bg-indigo-100 border-2 border-white shadow-sm flex items-center justify-center text-indigo-700 font-bold text-sm z-30">Me</div>
-                <div className="w-10 h-10 rounded-full bg-emerald-100 border-2 border-white shadow-sm flex items-center justify-center text-emerald-700 font-bold text-sm z-20 -ml-4">S</div>
-                <div className="w-10 h-10 rounded-full bg-amber-100 border-2 border-white shadow-sm flex items-center justify-center text-amber-700 font-bold text-sm z-10 -ml-4">D</div>
-              </div>
-
-              <div className="space-y-3 text-left">
-                <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-gray-900 text-sm">Database Schema Design</p>
-                    <p className="text-xs text-gray-500">Assigned to: Sarah</p>
+              <div className="p-6 border-b border-slate-100 dark:border-white/5 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
+                    <FileText className="w-5 h-5" />
                   </div>
-                  <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-bold">Done</span>
+                  <div>
+                    <h3 className="font-black text-foreground">{previewFile.name}</h3>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{previewFile.fileType}</p>
+                  </div>
                 </div>
-                <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-gray-900 text-sm">API Development</p>
-                    <p className="text-xs text-gray-500">Assigned to: You</p>
-                  </div>
-                  <span className="px-2 py-1 bg-amber-100 text-amber-700 rounded text-xs font-bold">In Progress</span>
+                <div className="flex items-center gap-3">
+                  <a href={getFullUrl(previewFile.url)} target="_blank" rel="noopener noreferrer" 
+                    className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-500 hover:text-primary transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-widest">
+                    <ExternalLink className="w-4 h-4" /> Full View
+                  </a>
+                  <button onClick={() => setPreviewFile(null)} className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-500 hover:text-foreground transition-all"><X className="w-6 h-6" /></button>
                 </div>
               </div>
 
-              <button className="mt-8 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl font-bold shadow-lg shadow-indigo-600/20 active:scale-95 transition-all text-sm">
-                Create New Study Group
-              </button>
-            </div>
-          </motion.div>
+              <div className="flex-1 bg-slate-50 dark:bg-black/20 p-4">
+                {previewFile.fileType.includes('image') ? (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <img src={getFullUrl(previewFile.url)} alt={previewFile.name} className="max-w-full max-h-full rounded-xl shadow-2xl border border-white/10" />
+                  </div>
+                ) : previewFile.fileType.includes('pdf') ? (
+                  <iframe src={`${getFullUrl(previewFile.url)}#toolbar=0`} className="w-full h-full rounded-xl border border-slate-200 dark:border-white/5 shadow-inner" />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-center space-y-6">
+                    <div className="w-24 h-24 bg-primary/5 rounded-[2rem] flex items-center justify-center">
+                      <Download className="w-10 h-10 text-primary animate-bounce" />
+                    </div>
+                    <div>
+                      <h4 className="text-xl font-black text-foreground mb-2">Preview Protocol Unavailable</h4>
+                      <p className="text-sm text-slate-500 max-w-xs mx-auto">This file format requires local processing. Download the tactical material to view its content.</p>
+                    </div>
+                    <a href={getFullUrl(previewFile.url)} download={previewFile.name} 
+                      className="bg-primary hover:bg-primary/90 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-primary/20 active:scale-95 transition-all flex items-center gap-3 uppercase tracking-widest text-xs">
+                      <Download className="w-5 h-5" /> Execute Download
+                    </a>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>

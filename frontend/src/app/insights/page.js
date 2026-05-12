@@ -20,7 +20,7 @@ export default function AIInsightsPage() {
 
   if (authLoading || loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-3 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" /></div>;
 
-  if (role !== 'teacher') return (
+  if (role !== 'teacher' && role !== 'lecturer') return (
     <div className="flex flex-col items-center justify-center h-[60vh] text-center">
       <div className="w-20 h-20 bg-red-50 text-red-500 rounded-3xl flex items-center justify-center mb-6 shadow-sm border border-red-100/50"><AlertTriangle className="w-10 h-10" /></div>
       <h2 className="text-2xl font-black text-gray-900 mb-2">Access Restricted</h2>

@@ -1,44 +1,51 @@
 'use client';
-import { useState, useRef, useEffect } from 'react';
-import { MessageCircle, X, Send, Bot, User as UserIcon, Mic, MicOff } from 'lucide-react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { MessageCircle, X, Send, Bot, User as UserIcon, Mic, MicOff, Volume2, VolumeX, Sparkles, Zap, BrainCircuit, Calendar, Award } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
+import dynamic from 'next/dynamic';
+
+const AIOrb = dynamic(() => import('@/components/AIOrb'), { ssr: false });
+
+import { api } from '@/services/api';
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
-  const { role, user } = useAuth(); // Assume user object has id or name
+  const { role, user } = useAuth();
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [muteTTS, setMuteTTS] = useState(false);
   const messagesEndRef = useRef(null);
   
-  const isStudent = role !== 'teacher'; // Default strictly to student if null
-  const botName = isStudent ? 'StudentBuddy' : 'CampusBuddy';
+  const botName = role === 'lecturer' ? 'Commander AI' : 'StudentBuddy';
   
-  const greetings = isStudent 
-    ? [
-        "Hi! I'm StudentBuddy. Need help with your assignments?",
-        "Your next class starts soon.",
-        "Want me to show today's schedule?"
-      ]
-    : [
-        "Hello Professor! I'm CampusBuddy.",
-        "Would you like to create a new assignment?",
-        "You have new student activity updates."
-      ];
-
-  const [greetingMessage] = useState(() => greetings[Math.floor(Math.random() * greetings.length)]);
-  const [messages, setMessages] = useState([{ role: 'bot', content: greetingMessage }]);
+  const [messages, setMessages] = useState([
+    { role: 'bot', content: `Identity verified. I am ${botName}. How can I optimize your academic operations today?`, type: 'text' }
+  ]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, isLoading]);
+    if (isOpen) scrollToBottom();
+  }, [messages, isLoading, isOpen]);
 
-  // --- FEATURE 5: VOICE ASSISTANT ---
+  // --- VOICE SYNTHESIS (TTS) ---
+  const speak = (text) => {
+    if (muteTTS || typeof window === 'undefined') return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.pitch = 1;
+    utterance.rate = 1.05;
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => setIsSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  // --- VOICE RECOGNITION (STT) ---
   const toggleListening = () => {
     if (isListening) {
       setIsListening(false);
@@ -47,62 +54,42 @@ export default function Chatbot() {
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Your browser does not support Voice Recognition.");
+      alert("Speech recognition is not supported in this browser.");
       return;
     }
 
     const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
     recognition.lang = 'en-US';
-
     recognition.onstart = () => setIsListening(true);
-    
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      setInput(prev => (prev + ' ' + transcript).trim());
+    recognition.onresult = (e) => {
+      const transcript = e.results[0][0].transcript;
+      setInput(transcript);
       setIsListening(false);
+      if (transcript.length > 5) handleSend(null, transcript);
     };
-
-    recognition.onerror = (event) => {
-      console.error("Speech recognition error", event.error);
-      setIsListening(false);
-    };
-
+    recognition.onerror = () => setIsListening(false);
     recognition.onend = () => setIsListening(false);
-
     recognition.start();
   };
 
-  const handleSend = async (e) => {
+  const handleSend = async (e, directInput = null) => {
     e?.preventDefault();
-    if (!input.trim() || isLoading) return;
+    const userMsg = directInput || input.trim();
+    if (!userMsg || isLoading) return;
 
-    const userMsg = input.trim();
     setInput('');
     setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
     setIsLoading(true);
 
     try {
-      const res = await fetch('http://localhost:5000/api/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          message: userMsg,
-          role: role || 'student', // 'student' or 'teacher'
-          userId: user?.id || 'anonymous'
-        })
-      });
-
-      if (!res.ok) throw new Error('Failed to respond');
-      const data = await res.json();
+      const data = await api.chat(userMsg);
+      const reply = data.reply || "Protocol anomaly: AI brain did not return a response.";
       
-      setMessages(prev => [...prev, { role: 'bot', content: data.reply || "I didn't understand that." }]);
+      setMessages(prev => [...prev, { role: 'bot', content: reply }]);
+      speak(reply);
     } catch (error) {
-      console.error(error);
-      setMessages(prev => [...prev, { role: 'bot', content: "Sorry, I'm having trouble connecting right now." }]);
+      console.error('Chat Error:', error);
+      setMessages(prev => [...prev, { role: 'bot', content: "Neural link offline. Reconnecting to command center..." }]);
     } finally {
       setIsLoading(false);
     }
@@ -113,70 +100,92 @@ export default function Chatbot() {
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed bottom-24 right-6 w-80 sm:w-96 bg-white/90 backdrop-blur-xl border border-white/40 shadow-2xl shadow-indigo-500/10 rounded-3xl overflow-hidden z-50 flex flex-col h-[500px] max-h-[80vh]"
+            initial={{ opacity: 0, y: 40, scale: 0.9, filter: 'blur(10px)' }}
+            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, y: 40, scale: 0.9, filter: 'blur(10px)' }}
+            className="fixed bottom-24 right-6 w-[400px] max-w-[calc(100vw-3rem)] bg-[#080C18]/80 backdrop-blur-3xl border border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.5)] rounded-[2.5rem] overflow-hidden z-[100] flex flex-col h-[600px] max-h-[80vh]"
           >
             {/* Header */}
-            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-4 pb-5 rounded-t-3xl relative shrink-0">
-              <button 
-                onClick={() => setIsOpen(false)}
-                className="absolute top-4 right-4 text-white/70 hover:text-white transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-              
-              <div className="flex items-center gap-3 mt-1">
-                <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 shrink-0">
-                  <Bot className="w-6 h-6 text-white" />
+            <div className="p-6 pb-4 flex items-center justify-between border-b border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+              <div className="flex items-center gap-4">
+                <div className="relative w-12 h-12">
+                   <div className="absolute inset-0 bg-indigo-500/20 blur-xl rounded-full" />
+                   <AIOrb size={48} active={isLoading || isSpeaking} />
                 </div>
                 <div>
-                  <h3 className="text-white font-bold text-lg leading-tight">{botName}</h3>
-                  <p className="text-indigo-100 text-xs flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    Online
-                  </p>
+                  <h3 className="text-white font-black text-base tracking-tighter leading-tight flex items-center gap-2">
+                    {botName} <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981] animate-pulse" />
+                  </h3>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-indigo-400/80">Quantum Intelligence Layer</p>
                 </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={() => setMuteTTS(!muteTTS)} className="p-2 rounded-xl hover:bg-white/5 text-slate-400 transition-colors">
+                  {muteTTS ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                </button>
+                <button onClick={() => setIsOpen(false)} className="p-2 rounded-xl hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition-all">
+                  <X className="w-5 h-5" />
+                </button>
               </div>
             </div>
 
             {/* Chat Area */}
-            <div className="flex-1 p-5 bg-gray-50/50 overflow-y-auto flex flex-col gap-4">
+            <div className="flex-1 p-6 overflow-y-auto custom-scrollbar flex flex-col gap-6 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] bg-repeat opacity-95">
               {messages.map((msg, idx) => (
                 <motion.div 
                   key={idx}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`flex gap-3 max-w-[85%] ${msg.role === 'user' ? 'ml-auto flex-row-reverse' : ''}`}
+                  initial={{ opacity: 0, x: msg.role === 'user' ? 20 : -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className={`flex gap-3 max-w-[90%] ${msg.role === 'user' ? 'ml-auto flex-row-reverse' : ''}`}
                 >
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-auto ${msg.role === 'user' ? 'bg-indigo-600' : 'bg-indigo-100'}`}>
-                    {msg.role === 'user' ? <UserIcon className="w-4 h-4 text-white" /> : <Bot className="w-4 h-4 text-indigo-600" />}
+                  <div className={`shrink-0 mt-1 ${msg.role === 'user' ? 'hidden' : ''}`}>
+                    <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+                      <Zap className="w-4 h-4 text-indigo-400" />
+                    </div>
                   </div>
-                  <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm border ${
+                  <div className={`px-5 py-4 rounded-[1.5rem] text-sm leading-relaxed ${
                     msg.role === 'user' 
-                      ? 'bg-indigo-600 text-white border-transparent rounded-br-sm' 
-                      : 'bg-white text-gray-700 border-gray-100 rounded-bl-sm'
+                      ? 'bg-indigo-600 text-white font-bold rounded-tr-none shadow-lg shadow-indigo-500/20' 
+                      : 'bg-white/5 border border-white/10 text-slate-200 rounded-tl-none backdrop-blur-md'
                   }`}>
-                    {msg.content}
+                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                    
+                    {/* Dynamic Holographic Cards */}
+                    {msg.role === 'bot' && (
+                      <div className="flex flex-col gap-3 mt-3">
+                        {msg.content.includes('Assignments') && (
+                          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center gap-4 group hover:bg-indigo-500/20 transition-all">
+                            <Award className="w-8 h-8 text-indigo-400 group-hover:scale-110 transition-transform" />
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-indigo-300">Academic Task Link</p>
+                              <p className="text-xs text-indigo-200/60">View all assignments in dashboard</p>
+                            </div>
+                          </motion.div>
+                        )}
+                        {msg.content.includes('Schedule') && (
+                          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center gap-4 group hover:bg-purple-500/20 transition-all">
+                            <Calendar className="w-8 h-8 text-purple-400 group-hover:scale-110 transition-transform" />
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-purple-300">Live Timetable Sync</p>
+                              <p className="text-xs text-purple-200/60">Optimized for today's classes</p>
+                            </div>
+                          </motion.div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </motion.div>
               ))}
               
               {isLoading && (
-                <motion.div 
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="flex gap-3 max-w-[85%]"
-                >
-                  <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0 mt-auto">
-                    <Bot className="w-4 h-4 text-indigo-600" />
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+                    <Sparkles className="w-4 h-4 text-indigo-400 animate-pulse" />
                   </div>
-                  <div className="bg-white px-4 py-4 rounded-2xl rounded-bl-sm shadow-sm border border-gray-100 flex gap-1.5 items-center">
-                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" />
+                  <div className="bg-white/5 px-5 py-4 rounded-[1.5rem] rounded-tl-none border border-white/10 flex gap-2 items-center">
+                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
                   </div>
                 </motion.div>
               )}
@@ -184,85 +193,65 @@ export default function Chatbot() {
             </div>
 
             {/* Input Area */}
-            <form onSubmit={handleSend} className="p-4 bg-white border-t border-gray-100 shrink-0">
-              <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-full px-2 py-1.5 focus-within:ring-2 focus-within:ring-indigo-300 focus-within:border-indigo-400 transition-all">
-                
-                {/* Voice Input Button */}
-                <button
-                  type="button"
-                  onClick={toggleListening}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                    isListening ? 'bg-red-100 text-red-600 animate-pulse' : 'bg-transparent text-gray-400 hover:text-indigo-600'
-                  }`}
-                  title="Voice Input"
-                >
-                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                </button>
+            <div className="p-6 pt-2 bg-gradient-to-t from-[#080C18] to-transparent">
+              <form onSubmit={handleSend} className="relative group">
+                <div className={`absolute -inset-0.5 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-[2rem] blur opacity-20 group-focus-within:opacity-40 transition duration-1000 group-focus-within:duration-200`} />
+                <div className="relative flex items-center gap-2 bg-[#0F172A] border border-white/10 rounded-[2rem] p-2 transition-all">
+                  <button
+                    type="button"
+                    onClick={toggleListening}
+                    className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-all ${
+                      isListening ? 'bg-red-500 text-white animate-pulse' : 'hover:bg-white/5 text-slate-400'
+                    }`}
+                  >
+                    {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  </button>
 
-                <input 
-                  type="text" 
-                  value={input}
-                  onChange={e => setInput(e.target.value)}
-                  placeholder={isListening ? "Listening..." : "Ask anything..."} 
-                  className="flex-1 bg-transparent px-1 py-1.5 text-sm outline-none placeholder:text-gray-400 text-gray-700 disabled:opacity-50"
-                  disabled={isLoading}
-                />
-                
-                <button 
-                  type="submit" 
-                  disabled={isLoading || !input.trim()}
-                  className="w-8 h-8 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-400 flex items-center justify-center text-white transition-colors shrink-0 mr-0.5"
-                >
-                  <Send className="w-4 h-4 translate-x-[-1px] translate-y-[1px]" />
-                </button>
-              </div>
-            </form>
+                  <input 
+                    type="text" 
+                    value={input}
+                    onChange={e => setInput(e.target.value)}
+                    placeholder={isListening ? "Listening..." : "Execute command..."} 
+                    className="flex-1 bg-transparent px-2 py-2 text-sm outline-none text-white placeholder:text-slate-600"
+                    disabled={isLoading}
+                  />
+                  
+                  <button 
+                    type="submit" 
+                    disabled={isLoading || !input.trim()}
+                    className="w-10 h-10 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-white/5 disabled:text-slate-600 flex items-center justify-center text-white transition-all shadow-lg shadow-indigo-500/20"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
+              </form>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Floating Button */}
+      {/* Futuristic Launcher */}
       <motion.button
-        whileHover={{ scale: 1.1 }}
+        whileHover={{ scale: 1.1, rotate: 5 }}
         whileTap={{ scale: 0.9 }}
         onClick={() => setIsOpen(!isOpen)}
-        title={botName}
-        className={`fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full text-white flex items-center justify-center shadow-lg transition-colors group ${
-          isOpen 
-            ? 'bg-gray-800 hover:bg-gray-900 shadow-gray-500/30' 
-            : 'bg-gradient-to-br from-indigo-500 to-purple-600 shadow-indigo-500/30'
+        className={`fixed bottom-6 right-6 z-[101] w-16 h-16 rounded-[2rem] flex items-center justify-center shadow-2xl transition-all duration-500 group overflow-hidden ${
+          isOpen ? 'bg-[#0F172A] border border-white/10' : 'bg-gradient-to-br from-indigo-500 to-purple-600'
         }`}
       >
+        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />
         <AnimatePresence mode="wait">
           {isOpen ? (
-            <motion.div
-              key="close"
-              initial={{ rotate: -90, opacity: 0 }}
-              animate={{ rotate: 0, opacity: 1 }}
-              exit={{ rotate: 90, opacity: 0 }}
-              transition={{ duration: 0.15 }}
-            >
-              <X className="w-6 h-6" />
+            <motion.div key="close" initial={{ opacity: 0, rotate: -90 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0, rotate: 90 }}>
+              <X className="w-6 h-6 text-white" />
             </motion.div>
           ) : (
-            <motion.div
-              key="chat"
-              initial={{ rotate: 90, opacity: 0 }}
-              animate={{ rotate: 0, opacity: 1 }}
-              exit={{ rotate: -90, opacity: 0 }}
-              transition={{ duration: 0.15 }}
-            >
-              <MessageCircle className="w-6 h-6" />
+            <motion.div key="chat" className="relative" initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0 }}>
+              <BrainCircuit className="w-7 h-7 text-white group-hover:scale-110 transition-transform" />
+              <div className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#080C18] animate-pulse" />
             </motion.div>
           )}
         </AnimatePresence>
-        
-        {!isOpen && (
-          <span className="absolute -top-12 right-0 bg-gray-900 text-white text-xs px-3 py-2 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-lg origin-bottom-right">
-            Hi, I&apos;m {botName}! 👋
-            <div className="absolute -bottom-1.5 right-5 w-3 h-3 bg-gray-900 rotate-45" />
-          </span>
-        )}
       </motion.button>
     </>
   );

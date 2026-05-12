@@ -4,10 +4,11 @@ import { createContext, useContext, useEffect, useState } from 'react';
 const ThemeContext = createContext();
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState('light');
+  const [theme, setTheme] = useState('dark'); // Default to dark for futuristic feel
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Check local storage or system preference on mount
+    setMounted(true);
     const storedTheme = localStorage.getItem('campusflow-theme');
     if (storedTheme) {
       setTheme(storedTheme);

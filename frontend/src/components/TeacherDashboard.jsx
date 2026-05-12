@@ -1,9 +1,21 @@
 'use client';
-import { motion } from 'framer-motion';
-import { Users, BookOpen, BarChart3, Clock, AlertTriangle, Plus, UploadCloud } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  Users, BookOpen, BarChart3, Clock, AlertTriangle, Plus, UploadCloud, 
+  Sparkles, TrendingUp, Filter, Search, ChevronRight, Zap, Target, Layers, Megaphone
+} from 'lucide-react';
 import StatCard from '@/components/StatCard';
+import GlassCard from '@/components/GlassCard';
+import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
+
+const AIOrb = dynamic(() => import('@/components/AIOrb'), { ssr: false });
 
 export default function TeacherDashboard({ profile }) {
+  const router = useRouter();
+  const [activeSem, setActiveSem] = useState('Sem 4');
+  
   const greeting = () => {
     const h = new Date().getHours();
     if (h < 12) return 'Good Morning';
@@ -11,123 +23,243 @@ export default function TeacherDashboard({ profile }) {
     return 'Good Evening';
   };
 
-  return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Greeting Banner */}
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}
-        className="bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500 rounded-3xl p-6 text-white relative overflow-hidden shadow-xl shadow-emerald-600/20"
-      >
-        <div className="absolute inset-0 opacity-20 bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
-        <div className="absolute right-0 top-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-        <div className="relative">
-          <h2 className="text-3xl font-extrabold tracking-tight">{greeting()}, Professor {profile.name?.split(' ')[1] || profile.name?.split(' ')[0]} 👋</h2>
-          <p className="text-emerald-50 mt-1 font-medium text-lg">Here is the overview of your active courses.</p>
-        </div>
-      </motion.div>
+  const courses = [
+    { name: 'Computer Science (CS101)', comp: 92, students: 85, color: '#6366f1' },
+    { name: 'Data Structures (CS201)', comp: 74, students: 42, color: '#8b5cf6' },
+    { name: 'Web Development (CS305)', comp: 95, students: 15, color: '#ec4899' },
+  ];
 
-      {/* Top Stats Array */}
+  const alerts = [
+    { name: 'Michael S.', usn: '4SO22AI001', msg: 'Missed last 3 assignments', risk: 'high' },
+    { name: 'Emma R.', usn: '4SO22AI004', msg: 'Requested extension', risk: 'medium' },
+  ];
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6 pb-20">
+      
+      {/* ── HEADER SECTION ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Welcome Banner */}
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}
+          className="lg:col-span-2 relative rounded-[2.5rem] p-8 text-white overflow-hidden shadow-2xl"
+          style={{ background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 50%, #4F46E5 100%)' }}
+        >
+          <div className="absolute inset-0 opacity-10 bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
+          <div className="absolute right-10 top-1/2 -translate-y-1/2 float-anim opacity-40">
+            <AIOrb size={140} />
+          </div>
+          
+          <div className="relative z-10">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="px-2 py-1 rounded bg-white/20 border border-white/30">
+                <Sparkles className="w-3.5 h-3.5 text-white" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/80">Academic Intelligence Command</span>
+            </div>
+            <h2 className="text-4xl font-black tracking-tight mb-2">
+              {greeting()}, Prof. {profile.name?.split(' ')[1] || profile.name} 👋
+            </h2>
+            <p className="text-white/70 font-medium text-lg max-w-md">
+              AI analysis shows class engagement in CS201 is up by 12% this week.
+            </p>
+            <div className="flex gap-3 mt-8">
+              <button className="btn-glow px-6 py-3 flex items-center gap-2">
+                <Plus className="w-4 h-4" /> Broadcast Announcement
+              </button>
+              <button className="bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-2xl font-bold border border-white/20 text-sm transition-all">
+                Generate Reports
+              </button>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* AI Insight Widget */}
+        <div className="space-y-4">
+          <GlassCard className="p-6 relative overflow-hidden h-full">
+            <div className="absolute top-0 right-0 p-4">
+              <Zap className="w-5 h-5 text-primary opacity-20" />
+            </div>
+            <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-4">AI Teaching Insights</h3>
+            <div className="space-y-4">
+              <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
+                <p className="text-xs text-primary font-bold mb-1">Concept Difficulty Alert</p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  "Recursive Trees" has the lowest performance index (42%). Recommend scheduling a revision session.
+                </p>
+              </div>
+              <div className="p-3 rounded-2xl bg-emerald-500/5 border border-emerald-500/10">
+                <p className="text-xs text-emerald-500 dark:text-emerald-400 font-bold mb-1">Top Performer Growth</p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  5 students moved from 'Medium' to 'Low' risk after the last lab session.
+                </p>
+              </div>
+            </div>
+          </GlassCard>
+        </div>
+      </div>
+
+      {/* ── STATS ROW ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={<Users className="w-6 h-6 text-emerald-600" />} iconBg="bg-emerald-100" label="Total Students" value="120" subtitle="Across 3 active courses" />
-        <StatCard icon={<BookOpen className="w-6 h-6 text-indigo-600" />} iconBg="bg-indigo-100" label="Active Assignments" value="8" subtitle="Due this week" />
-        <StatCard icon={<AlertTriangle className="w-6 h-6 text-amber-600" />} iconBg="bg-amber-100" label="Upcoming Exams" value="3" subtitle="Scheduled for next month" />
-        <StatCard icon={<Clock className="w-6 h-6 text-blue-600" />} iconBg="bg-blue-100" label="Recent Submissions" value="24" subtitle="Pending review" />
+        <StatCard icon={<Users className="w-5 h-5 text-indigo-400" />} label="Total Students" value="128" subtitle="Across 4 Courses" />
+        <StatCard icon={<BookOpen className="w-5 h-5 text-purple-400" />} label="Live Courses" value="3" subtitle="Sem 4 & 6" />
+        <StatCard icon={<Layers className="w-5 h-5 text-pink-400" />} label="Pending Grades" value="42" subtitle="Assignments to review" />
+        <StatCard icon={<TrendingUp className="w-5 h-5 text-emerald-400" />} label="Engagement" value="+12%" subtitle="Higher than last week" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Col: Course Analytics */}
+        
+        {/* ── COURSE ANALYTICS ── */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl p-6 shadow-sm border border-gray-100/50">
-            <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-indigo-500" /> Active Course Analytics
+          <GlassCard className="p-8">
+            <div className="flex items-center justify-between mb-8">
+              <div>
+                <h3 className="text-lg font-black text-foreground flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-primary" /> Active Course Analytics
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 font-bold uppercase tracking-widest">Performance & Completion Index</p>
+              </div>
+              <div className="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5">
+                {['Sem 4', 'Sem 6'].map(sem => (
+                  <button 
+                    key={sem} 
+                    onClick={() => setActiveSem(sem)}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-black transition-all ${
+                      activeSem === sem ? 'bg-primary text-white shadow-lg' : 'text-slate-500 hover:text-foreground'
+                    }`}
+                  >
+                    {sem}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              {courses.map((course, i) => (
+                <motion.div 
+                  key={i}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.1 }}
+                  className="group relative"
+                >
+                  <div className="flex justify-between items-end mb-3">
+                    <div>
+                      <h4 className="font-bold text-foreground text-base group-hover:text-primary transition-colors">{course.name}</h4>
+                      <p className="text-xs text-slate-500 font-bold mt-1 uppercase tracking-tighter">{course.students} Registered • 8 Pending Submissions</p>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-2xl font-black text-foreground tracking-tighter">{course.comp}%</span>
+                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Engagement</p>
+                    </div>
+                  </div>
+                  <div className="h-2 w-full bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden relative border border-slate-200 dark:border-white/5">
+                    <motion.div 
+                      initial={{ width: 0 }}
+                      animate={{ width: `${course.comp}%` }}
+                      transition={{ duration: 1.5, ease: 'easeOut' }}
+                      className="h-full rounded-full relative"
+                      style={{ background: `linear-gradient(90deg, ${course.color}40, ${course.color})`, boxShadow: `0 0 15px ${course.color}60` }}
+                    />
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </GlassCard>
+
+          {/* Quick Search Section */}
+          <GlassCard className="p-6">
+            <h3 className="text-sm font-black text-foreground mb-4 uppercase tracking-[0.2em]">Smart Student Lookup</h3>
+            <div className="flex gap-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <input 
+                  type="text" 
+                  placeholder="USN, Name, or Risk Level..."
+                  className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl py-3 pl-12 pr-4 text-sm text-foreground placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                />
+              </div>
+              <button 
+                onClick={() => router.push('/analytics')}
+                className="px-6 py-3 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-foreground dark:text-white rounded-2xl font-bold border border-slate-200 dark:border-white/10 transition-all text-sm flex items-center gap-2"
+              >
+                Advanced Search <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </GlassCard>
+        </div>
+
+        {/* ── RIGHT COLUMN ── */}
+        <div className="space-y-6">
+          
+          {/* Action Hub */}
+          <GlassCard className="p-6 relative overflow-hidden" neon>
+            <div className="absolute top-0 right-0 p-4 opacity-10">
+              <Zap className="w-12 h-12 text-primary" />
+            </div>
+            <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-6">Commander Actions</h3>
+            <div className="space-y-3">
+              <button 
+                onClick={() => router.push('/assignments')}
+                className="w-full py-4 rounded-[1.25rem] bg-primary hover:bg-primary/90 text-white font-black text-sm shadow-xl shadow-primary/20 active:scale-95 transition-all flex items-center justify-center gap-3"
+              >
+                <Plus className="w-5 h-5" /> NEW ASSIGNMENT
+              </button>
+              <button 
+                onClick={() => router.push('/announcements')}
+                className="w-full py-4 rounded-[1.25rem] bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-foreground dark:text-white font-black text-sm border border-slate-200 dark:border-white/10 active:scale-95 transition-all flex items-center justify-center gap-3"
+              >
+                <Megaphone className="w-5 h-5" /> POST ANNOUNCEMENT
+              </button>
+            </div>
+          </GlassCard>
+
+          {/* Critical Alerts */}
+          <GlassCard className="p-6 border-l-4 border-red-500/50">
+            <h3 className="text-xs font-black text-red-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4" /> Priority Attention
             </h3>
-            
-            <div className="space-y-4">
-              {[
-                { name: 'Introduction to Computer Science (CS101)', comp: 92, students: 85 },
-                { name: 'Data Structures and Algorithms (CS201)', comp: 74, students: 42 },
-                { name: 'Advanced Web Development (CS305)', comp: 95, students: 15 },
-              ].map((course, i) => (
-                <div key={i} className="p-4 rounded-xl border border-gray-100 hover:border-indigo-100 hover:shadow-md transition-all group">
+            <div className="space-y-3">
+              {alerts.map((alert, idx) => (
+                <div key={idx} className="p-4 rounded-2xl bg-red-500/5 border border-red-500/10 hover:bg-red-500/10 transition-all group">
                   <div className="flex justify-between items-start mb-2">
                     <div>
-                      <h4 className="font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">{course.name}</h4>
-                      <p className="text-xs text-gray-500 font-medium">{course.students} Registered Students</p>
+                      <p className="font-bold text-foreground text-sm">{alert.name}</p>
+                      <p className="text-[10px] text-slate-500 font-bold mt-0.5">{alert.usn}</p>
                     </div>
-                    <span className={`px-2 py-1 rounded text-xs font-bold ${course.comp > 80 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                      {course.comp}% Completion
-                    </span>
+                    <button 
+                      onClick={() => router.push('/analytics')}
+                      className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </button>
                   </div>
-                  
-                  {/* FEATURE 6: FACULTY ANALYTICS BAR CHART */}
-                  <div className="mt-4">
-                    <div className="flex justify-between text-[10px] text-gray-400 font-bold uppercase mb-1">
-                      <span>0%</span>
-                      <span>50%</span>
-                      <span>100%</span>
-                    </div>
-                    <div className="w-full h-4 bg-gray-100 rounded-lg overflow-hidden flex relative shadow-inner">
-                      {/* Grid lines */}
-                      <div className="absolute inset-x-0 h-full flex justify-between pointer-events-none opacity-20">
-                        <div className="w-px h-full bg-black/10" />
-                        <div className="w-px h-full bg-black/10" />
-                        <div className="w-px h-full bg-black/10" />
-                      </div>
-                      
-                      <motion.div 
-                        initial={{ width: 0 }} 
-                        animate={{ width: `${course.comp}%` }} 
-                        transition={{ duration: 1.2, type: 'spring', bounce: 0.3 }} 
-                        className={`h-full relative z-10 ${course.comp > 80 ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' : 'bg-gradient-to-r from-amber-500 to-amber-400'}`} 
-                      >
-                         <div className="absolute inset-0 bg-[linear-gradient(45deg,rgba(255,255,255,0.15)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.15)_50%,rgba(255,255,255,0.15)_75%,transparent_75%,transparent)] bg-[length:1rem_1rem] animate-[progress_1s_linear_infinite]" />
-                      </motion.div>
-                    </div>
-                    <div className="flex justify-between mt-2 text-[11px] font-medium text-gray-500">
-                      <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-emerald-500" /> Submitted</span>
-                      <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-gray-200" /> Pending</span>
-                    </div>
+                  <p className="text-xs text-red-500 font-medium">{alert.msg}</p>
+                </div>
+              ))}
+            </div>
+          </GlassCard>
+
+          {/* Quick Notification History */}
+          <GlassCard className="p-6">
+            <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-4">Recent Broadcasts</h3>
+            <div className="space-y-4">
+              {[
+                { title: 'IA-2 Schedule', date: '2h ago', icon: <Clock className="w-3 h-3" /> },
+                { title: 'Project Rubrics', date: 'Yesterday', icon: <Clock className="w-3 h-3" /> },
+              ].map((notif, i) => (
+                <div key={i} className="flex items-center gap-3 opacity-60 hover:opacity-100 transition-opacity cursor-default">
+                  <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
+                    {notif.icon}
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-xs font-bold text-foreground">{notif.title}</p>
+                    <p className="text-[10px] text-slate-500 font-bold uppercase">{notif.date}</p>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-
-        {/* Right Col: Quick Actions */}
-        <div className="space-y-6">
-          
-          {/* Create Assignment Panel */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl p-6 shadow-sm border border-gray-100/50">
-            <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <Plus className="w-5 h-5 text-emerald-500" /> Quick Actions
-            </h3>
-            
-            <button className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl py-4 font-bold shadow-lg hover:shadow-indigo-500/30 transition-all flex items-center justify-center gap-2 mb-3">
-              <Plus className="w-5 h-5" /> Broadcast New Assignment
-            </button>
-            
-            <button className="w-full bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl py-4 font-bold transition-all flex items-center justify-center gap-2">
-              <UploadCloud className="w-5 h-5" /> Upload Grades
-            </button>
-          </div>
-
-          {/* Student Alerts */}
-          <div className="bg-red-50/50 rounded-2xl p-5 border border-red-100">
-             <h3 className="font-semibold text-red-900 mb-3 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-red-500" /> Attention Required
-            </h3>
-            <div className="space-y-2">
-              <div className="bg-white p-3 rounded-xl border border-red-100 shadow-sm">
-                <p className="text-sm font-bold text-gray-900">Michael S.</p>
-                <p className="text-xs text-gray-500">Missed last 3 assignments in CS201.</p>
-              </div>
-              <div className="bg-white p-3 rounded-xl border border-red-100 shadow-sm">
-                <p className="text-sm font-bold text-gray-900">Emma R.</p>
-                <p className="text-xs text-gray-500">Requested extension for Midterm Project.</p>
-              </div>
-            </div>
-          </div>
+          </GlassCard>
 
         </div>
       </div>
