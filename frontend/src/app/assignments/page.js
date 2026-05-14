@@ -267,9 +267,9 @@ function TeacherAssignments() {
                     value={form.priority} 
                     onChange={e => setForm(prev => ({...prev, priority: e.target.value}))} 
                     className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none font-bold text-foreground relative z-10">
-                    <option>Low</option>
-                    <option>Medium</option>
-                    <option>High</option>
+                    <option className="text-gray-900 bg-white">Low</option>
+                    <option className="text-gray-900 bg-white">Medium</option>
+                    <option className="text-gray-900 bg-white">High</option>
                   </select>
                 </div>
 
@@ -281,8 +281,8 @@ function TeacherAssignments() {
                     value={form.target_semester} 
                     onChange={e => setForm(prev => ({...prev, target_semester: e.target.value}))} 
                     className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none font-bold text-foreground relative z-10">
-                    <option value="">Select Sem</option>
-                    {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s}>{s}th Semester</option>)}
+                    <option value="" className="text-gray-900 bg-white">Select Sem</option>
+                    {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s} className="text-gray-900 bg-white">{s}th Semester</option>)}
                   </select>
                 </div>
 
@@ -294,8 +294,8 @@ function TeacherAssignments() {
                     value={form.target_department} 
                     onChange={e => setForm(prev => ({...prev, target_department: e.target.value}))} 
                     className="w-full px-5 py-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm focus:ring-2 focus:ring-primary outline-none font-bold text-foreground relative z-10">
-                    <option value="">Select Dept</option>
-                    {['AIML', 'CSE', 'ECE', 'ISE', 'MECH', 'CIVIL'].map(d => <option key={d} value={d}>{d}</option>)}
+                    <option value="" className="text-gray-900 bg-white">Select Dept</option>
+                    {['AIML', 'CSE', 'ECE', 'ISE', 'MECH', 'CIVIL'].map(d => <option key={d} value={d} className="text-gray-900 bg-white">{d}</option>)}
                   </select>
                 </div>
 
@@ -458,9 +458,9 @@ function StudentAssignments() {
         <div className="flex items-center gap-2 glass-panel rounded-2xl px-4 py-2.5 shadow-sm">
           <ArrowUpDown className="w-4 h-4 text-slate-400" />
           <select value={sortBy} onChange={e => setSortBy(e.target.value)} className="text-sm bg-transparent outline-none text-slate-600 dark:text-slate-300 font-bold">
-            <option value="due_date">Sort by Deadline</option>
-            <option value="priority">Sort by Priority</option>
-            <option value="subject">Sort by Subject</option>
+            <option value="due_date" className="text-gray-900 bg-white">Sort by Deadline</option>
+            <option value="priority" className="text-gray-900 bg-white">Sort by Priority</option>
+            <option value="subject" className="text-gray-900 bg-white">Sort by Subject</option>
           </select>
         </div>
       </div>

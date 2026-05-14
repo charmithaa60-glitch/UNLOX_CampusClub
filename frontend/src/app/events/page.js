@@ -191,34 +191,34 @@ export default function EventsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-black text-gray-400 uppercase tracking-widest block mb-2 ml-1">Date</label>
-                  <input type="date" required value={form.date} onChange={e => setForm({...form, date: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold" />
+                  <input type="date" required value={form.date} onChange={e => setForm({...form, date: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-gray-900" />
                 </div>
                 <div>
                   <label className="text-xs font-black text-gray-400 uppercase tracking-widest block mb-2 ml-1">Time</label>
-                  <input value={form.time} onChange={e => setForm({...form, time: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold" placeholder="e.g. 10:00 AM" />
+                  <input value={form.time} onChange={e => setForm({...form, time: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-gray-900" placeholder="e.g. 10:00 AM" />
                 </div>
                 <div>
                   <label className="text-xs font-black text-gray-400 uppercase tracking-widest block mb-2 ml-1">Target Semester</label>
-                  <select required value={form.target_semester} onChange={e => setForm({...form, target_semester: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold">
-                    <option value="">Select Sem</option>
-                    {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s}>{s}th Sem</option>)}
+                  <select required value={form.target_semester} onChange={e => setForm({...form, target_semester: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-gray-900">
+                    <option value="" className="text-gray-900 bg-white">Select Sem</option>
+                    {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s} className="text-gray-900 bg-white">{s}th Sem</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="text-xs font-black text-gray-400 uppercase tracking-widest block mb-2 ml-1">Target Dept</label>
-                  <select required value={form.target_department} onChange={e => setForm({...form, target_department: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold">
-                    <option value="">Select Dept</option>
-                    {['AIML', 'CSE', 'ECE', 'ISE', 'MECH', 'CIVIL'].map(d => <option key={d} value={d}>{d}</option>)}
+                  <select required value={form.target_department} onChange={e => setForm({...form, target_department: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-gray-900">
+                    <option value="" className="text-gray-900 bg-white">Select Dept</option>
+                    {['AIML', 'CSE', 'ECE', 'ISE', 'MECH', 'CIVIL'].map(d => <option key={d} value={d} className="text-gray-900 bg-white">{d}</option>)}
                   </select>
                 </div>
               </div>
               <div>
                 <label className="text-xs font-black text-gray-400 uppercase tracking-widest block mb-2 ml-1">Location</label>
-                <input value={form.location} onChange={e => setForm({...form, location: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold" placeholder="e.g. Main Auditorium" />
+                <input value={form.location} onChange={e => setForm({...form, location: e.target.value})} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-gray-900" placeholder="e.g. Main Auditorium" />
               </div>
               <div>
                 <label className="text-xs font-black text-gray-400 uppercase tracking-widest block mb-2 ml-1">Description</label>
-                <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={3} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none font-medium" placeholder="Describe the event..." />
+                <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={3} className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-100 text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none font-medium text-gray-900" placeholder="Describe the event..." />
               </div>
               <div className="flex gap-4 pt-4 border-t border-gray-100">
                 <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-4 rounded-2xl border-2 border-gray-100 text-sm font-black text-gray-500 hover:bg-gray-50 transition-colors uppercase tracking-widest">Cancel</button>

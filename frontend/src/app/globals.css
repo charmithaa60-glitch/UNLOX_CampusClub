@@ -105,3 +105,9 @@ body {
 .text-glow {
   text-shadow: 0 0 10px var(--primary-glow);
 }
+
+/* Fix: Ensure native select option dropdowns always have readable text */
+select option {
+  color: #0F172A;
+  background-color: #FFFFFF;
+}
