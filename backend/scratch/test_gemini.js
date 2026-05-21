@@ -1,21 +1,29 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 require('dotenv').config();
 
-async function testKey() {
-  const key = process.env.GEMINI_API_KEY;
-  console.log("Testing Key:", key);
-  try {
-    const genAI = new GoogleGenerativeAI(key);
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-    const result = await model.generateContent("Hi");
-    console.log("Success! Response:", result.response.text());
-  } catch (error) {
-    console.error("Test Failed!");
-    console.error("Error Message:", error.message);
-    if (error.errorDetails) {
-      console.error("Error Details:", JSON.stringify(error.errorDetails, null, 2));
+async function testGemini() {
+    try {
+        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+        
+        console.log("Testing with gemini-1.5-flash...");
+        const result = await model.generateContent("Say 'hello world'");
+        const response = await result.response;
+        console.log("Success:", response.text());
+    } catch (error) {
+        console.error("Gemini 1.5 Flash Error:", error.message);
+        
+        try {
+            console.log("\nTesting with gemini-pro (fallback)...");
+            const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+            const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+            const result = await model.generateContent("Say 'hello world'");
+            const response = await result.response;
+            console.log("Success (gemini-pro):", response.text());
+        } catch (err2) {
+            console.error("Gemini Pro Error:", err2.message);
+        }
     }
-  }
 }
 
-testKey();
+testGemini();

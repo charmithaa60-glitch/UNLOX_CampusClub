@@ -77,11 +77,18 @@ export default function LoginPage() {
   const { loginWithEmail } = useAuth();
   const router = useRouter();
 
-  const handleSelectRole = (r) => { setRole(r); setError(null); };
+  const handleSelectRole = (r) => { 
+    setRole(r); 
+    setError(null); 
+    setEmail(''); // Clear email on role change
+    setPassword(''); // Clear password on role change
+  };
 
   const handleContinue = () => {
     if (!role) return setError('Please select your role to continue.');
     setError(null);
+    setEmail(''); // Reset form fields when moving to step 2
+    setPassword('');
     setStep(2);
   };
 
@@ -217,18 +224,28 @@ export default function LoginPage() {
                   </motion.div>}
                 </AnimatePresence>
 
-                <form onSubmit={handleLogin} className="space-y-4">
+                <form onSubmit={handleLogin} className="space-y-4" autoComplete="off">
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                    <input type="email" required value={email} onChange={e => setEmail(e.target.value)}
+                    <input 
+                      type="email" 
+                      required 
+                      value={email} 
+                      onChange={e => setEmail(e.target.value)}
                       placeholder="university@email.edu"
+                      autoComplete="new-email"
                       className="w-full bg-white/5 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium text-sm" />
                   </div>
 
                   <div className="relative">
                     <Shield className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                    <input type="password" required value={password} onChange={e => setPassword(e.target.value)}
+                    <input 
+                      type="password" 
+                      required 
+                      value={password} 
+                      onChange={e => setPassword(e.target.value)}
                       placeholder="Enter your password"
+                      autoComplete="new-password"
                       className="w-full bg-white/5 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium text-sm" />
                   </div>
 

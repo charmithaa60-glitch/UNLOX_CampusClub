@@ -58,6 +58,15 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     localStorage.removeItem('token');
+    localStorage.removeItem('userEmail'); // Clear any stored email
+    setUser(null);
+    setRole(null);
+    // Force a reload to clear all states if necessary
+    // window.location.href = '/login';
+  };
+
+  const clearAuth = () => {
+    localStorage.removeItem('token');
     setUser(null);
     setRole(null);
   };

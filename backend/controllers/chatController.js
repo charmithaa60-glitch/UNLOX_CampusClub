@@ -8,6 +8,8 @@ exports.handleChat = async (req, res) => {
   try {
     const { message } = req.body;
     const user = req.user; // From protect middleware
+    
+    console.log(`[Chat Controller] Incoming message from user ${user?.email}: "${message}"`);
 
     if (!message) {
       return res.status(400).json({ error: 'Message payload is empty' });

@@ -6,8 +6,15 @@ const Lecturer = require('../models/Lecturer');
 const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
 
+const { checkConnection } = require('../config/db');
+
 // POST /api/auth/register
 exports.register = async (req, res, next) => {
+  const dbStatus = checkConnection();
+  if (!dbStatus.isConnected) {
+    return res.status(503).json({ error: 'Database connection is not established. Please check server logs or whitelisting.' });
+  }
+
   console.log('[Auth] Register attempt:', req.body.email, 'Role:', req.body.role);
   try {
     const { name, email, password, role, semester, department, section, batch, employeeId, subjects_taught, designation } = req.body;
@@ -56,12 +63,26 @@ exports.register = async (req, res, next) => {
 
 // POST /api/auth/login
 exports.login = async (req, res) => {
+  const dbStatus = checkConnection();
+  if (!dbStatus.isConnected) {
+    return res.status(503).json({ error: 'Database unavailable. Please ensure your IP is whitelisted in MongoDB Atlas.' });
+  }
+
   try {
     const { email, password } = req.body;
     if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
-
+    console.log('[Auth] Login attempt:', email);
     const user = await User.findOne({ email });
-    if (!user || !(await user.matchPassword(password))) {
+    if (!user) {
+      console.log('[Auth] Login failed: User not found for email:', email);
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    const isMatch = await user.matchPassword(password);
+    console.log('[Auth] Password match result:', isMatch);
+
+    if (!isMatch) {
+      console.log('[Auth] Login failed: Password mismatch for email:', email);
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 

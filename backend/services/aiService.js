@@ -15,6 +15,7 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const getAIResponse = async (userId, userRole, message) => {
   console.log(`[AI Service] Starting response for user: ${userId}, role: ${userRole}`);
   try {
+    console.log("[AI Service] Initializing Gemini Flash Latest model...");
     const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
 
     // 1. Fetch User Context (Profile)
@@ -138,11 +139,20 @@ Data: ${dynamicData}
 
     // 5. Call Gemini API
     console.log("[AI Service] Sending request to Gemini...");
-    const chat = model.startChat({
-      history: recentMessages,
-    });
-
-    const result = await chat.sendMessage(systemPrompt + "\n\nUser Query: " + message);
+    let result;
+    try {
+      const chat = model.startChat({
+        history: recentMessages,
+      });
+      result = await chat.sendMessage(systemPrompt + "\n\nUser Query: " + message);
+    } catch (modelError) {
+      console.warn(`[AI Service] primary model failed, trying fallback: ${modelError.message}`);
+      const fallbackModel = genAI.getGenerativeModel({ model: "gemini-pro" });
+      const chat = fallbackModel.startChat({
+        history: recentMessages,
+      });
+      result = await chat.sendMessage(systemPrompt + "\n\nUser Query: " + message);
+    }
     const responseText = result.response.text();
 
     // 6. Save History
