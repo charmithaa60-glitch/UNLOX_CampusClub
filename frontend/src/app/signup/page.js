@@ -39,7 +39,10 @@ export default function SignupPage() {
     setSubmitting(true);
     try {
       const { error: signUpError } = await signup(formData);
-      if (signUpError) throw new Error(signUpError);
+      if (signUpError) {
+        setError(signUpError || "Account creation failed. Please try again.");
+        return;
+      }
       
       router.push(role === 'lecturer' ? '/teacher-dashboard' : '/student-dashboard');
     } catch (err) {

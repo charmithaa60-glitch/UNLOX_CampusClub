@@ -40,7 +40,12 @@ export const api = {
       headers: getHeaders(),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch user');
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        return null;
+      }
+      throw new Error(data.error || 'Failed to fetch user');
+    }
     return data;
   },
 
@@ -206,6 +211,16 @@ export const api = {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'AI Chat failed');
+    return data;
+  },
+
+  // Reports
+  generateReport: async () => {
+    const res = await fetch(`${API_URL}/reports/generate`, {
+      headers: getHeaders(),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Report generation failed');
     return data;
   },
 };

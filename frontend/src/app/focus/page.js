@@ -19,6 +19,7 @@ export default function FocusModePage() {
       }, 1000);
     } else if (isActive && timeLeft === 0) {
       // Auto-switch mode on complete
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsActive(false);
       if (mode === 'work') {
         setMode('break');

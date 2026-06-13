@@ -41,7 +41,7 @@ exports.createNote = async (req, res) => {
 exports.getStudentNotes = async (req, res) => {
   try {
     const student = await Student.findOne({ user: req.user._id });
-    if (!student) return res.status(404).json({ error: 'Student profile not found' });
+    if (!student) return res.json([]);
 
     const notes = await Note.find({
       target_semester: student.semester,

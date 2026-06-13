@@ -167,7 +167,7 @@ export default function Chatbot() {
                             <Calendar className="w-8 h-8 text-purple-400 group-hover:scale-110 transition-transform" />
                             <div>
                               <p className="text-[10px] font-black uppercase text-purple-300">Live Timetable Sync</p>
-                              <p className="text-xs text-purple-200/60">Optimized for today's classes</p>
+                              <p className="text-xs text-purple-200/60">Optimized for today&apos;s classes</p>
                             </div>
                           </motion.div>
                         )}

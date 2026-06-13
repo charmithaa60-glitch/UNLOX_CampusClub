@@ -57,7 +57,7 @@ exports.createSchedule = async (req, res) => {
 exports.getStudentSchedules = async (req, res) => {
   try {
     const student = await Student.findOne({ user: req.user._id });
-    if (!student) return res.status(404).json({ error: 'Student profile not found' });
+    if (!student) return res.json([]);
 
     const schedules = await Schedule.find({
       target_semester: student.semester,

@@ -140,7 +140,7 @@ function StudentDashboard() {
             </div>
             <h2 className="text-4xl font-black tracking-tight mb-2">{greeting()}, {user?.name?.split(' ')[0]} 👋</h2>
             <p className="text-indigo-100/70 font-medium text-lg leading-relaxed mb-6">
-              Welcome back to your academic hub. We've updated your schedule for {user?.department} - Semester {user?.semester}.
+              Welcome back to your academic hub. We&apos;ve updated your schedule for {user?.department} - Semester {user?.semester}.
             </p>
             <div className="flex flex-wrap gap-3">
               <button 
@@ -183,7 +183,7 @@ function StudentDashboard() {
           
           {/* Mood Widget */}
           <GlassCard className="p-5">
-            <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-3">Today's Vibe</h3>
+            <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-3">Today&apos;s Vibe</h3>
             <div className="flex gap-2 mb-4">
               {['Motivated', 'Tired', 'Stressed'].map(m => (
                 <button 
@@ -258,7 +258,7 @@ function StudentDashboard() {
                 {todayClasses.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 opacity-40">
                     <Zap className="w-8 h-8 mb-2" />
-                    <p className="text-sm font-bold">No academic sessions today</p>
+                    <p className="text-slate-500 text-sm mt-1">Here&apos;s your academic overview for today.</p>
                   </div>
                 ) : (
                   todayClasses.map((cls, i) => (
@@ -326,7 +326,7 @@ function StudentDashboard() {
           <GlassCard className="p-6 h-48 flex items-center justify-center">
             <div className="text-center">
               <Activity className="w-8 h-8 text-indigo-400 mx-auto mb-3 opacity-20" />
-              <h3 className="text-sm font-black text-white/40 uppercase tracking-[0.2em]">Learning Activity Heatmap</h3>
+              <h3 className="text-sm font-black text-foreground mb-4 uppercase tracking-[0.2em]">Today&apos;s Schedule</h3>
               <p className="text-xs text-slate-500 mt-2">Visualizing your engagement metrics over the last 30 days</p>
             </div>
           </GlassCard>

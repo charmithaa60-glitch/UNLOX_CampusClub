@@ -296,7 +296,7 @@ export default function PlacementPage() {
             {quizDone ? (
               <div className="text-center space-y-4">
                 <div className="text-5xl">🎯</div>
-                <h2 className="text-2xl font-extrabold text-gray-800">Quiz Complete!</h2>
+                <h2 className="text-2xl font-extrabold text-white">Quiz Complete!</h2>
                 <p className="text-indigo-600 font-bold text-xl">Score: {score}/{aptitude.length}</p>
                 <button onClick={() => { setQuizIdx(0); setScore(0); setChosen(null); setQuizDone(false); }} className="btn-glow">Try Again</button>
               </div>
@@ -309,7 +309,7 @@ export default function PlacementPage() {
                 <div className="w-full bg-gray-100 rounded-full h-1.5">
                   <div className="score-bar" style={{ width: `${(quizIdx / aptitude.length) * 100}%` }} />
                 </div>
-                <h3 className="font-bold text-gray-800 text-lg">{aptitude[quizIdx].q}</h3>
+                <h3 className="font-bold text-white text-lg">{aptitude[quizIdx].q}</h3>
                 <div className="grid grid-cols-2 gap-3">
                   {aptitude[quizIdx].opts.map((opt, i) => (
                     <button key={i} onClick={() => handleAnswer(i)}

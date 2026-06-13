@@ -4,6 +4,8 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useTheme } from '@/context/ThemeContext';
 
+/* eslint-disable react-hooks/purity, react-hooks/immutability */
+
 function Particles() {
   const { theme } = useTheme();
   const count = 40; // Reduced from 60 for better performance

@@ -99,7 +99,10 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const { error: err } = await loginWithEmail(email, role, password); // Passed password
-      if (err) throw new Error(err);
+      if (err) {
+        setError(err || 'Login failed. Please try again.');
+        return;
+      }
       router.push(role === 'lecturer' || role === 'teacher' ? '/teacher-dashboard' : '/student-dashboard');
     } catch (err) {
       setError(err.message || 'Login failed. Please try again.');

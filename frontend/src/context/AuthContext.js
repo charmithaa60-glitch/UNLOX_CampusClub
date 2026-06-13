@@ -15,8 +15,14 @@ export function AuthProvider({ children }) {
       if (token) {
         try {
           const userData = await api.getMe();
-          setUser(userData);
-          setRole(userData.role);
+          if (userData) {
+            setUser(userData);
+            setRole(userData.role);
+          } else {
+            localStorage.removeItem('token');
+            setUser(null);
+            setRole(null);
+          }
         } catch (error) {
           console.error('Auth initialization failed:', error);
           localStorage.removeItem('token');

@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { FileText, Plus, Trash2, Download, Search, Filter, Loader2, Book, ExternalLink } from 'lucide-react';
+import { FileText, Plus, Trash2, Download, Search, Filter, Loader2, Book, ExternalLink, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '@/services/api';
 

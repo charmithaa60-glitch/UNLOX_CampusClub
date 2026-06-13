@@ -3,18 +3,52 @@ import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Users, BookOpen, BarChart3, Clock, AlertTriangle, Plus, UploadCloud, 
-  Sparkles, TrendingUp, Filter, Search, ChevronRight, Zap, Target, Layers, Megaphone
+  Sparkles, TrendingUp, Filter, Search, ChevronRight, Zap, Target, Layers, Megaphone,
+  Loader2, Download
 } from 'lucide-react';
 import StatCard from '@/components/StatCard';
 import GlassCard from '@/components/GlassCard';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { api } from '@/services/api';
 
 const AIOrb = dynamic(() => import('@/components/AIOrb'), { ssr: false });
 
 export default function TeacherDashboard({ profile }) {
   const router = useRouter();
   const [activeSem, setActiveSem] = useState('Sem 4');
+  const [generatingReport, setGeneratingReport] = useState(false);
+  const [reportError, setReportError] = useState(null);
+  const [reportSuccess, setReportSuccess] = useState(false);
+
+  const handleGenerateReport = async () => {
+    setGeneratingReport(true);
+    setReportError(null);
+    setReportSuccess(false);
+    try {
+      const data = await api.generateReport();
+      if (data && data.csv) {
+        const blob = new Blob([data.csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', `CampusClub_Report_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setReportSuccess(true);
+        setTimeout(() => setReportSuccess(false), 3000);
+      } else {
+        throw new Error('Report data is empty');
+      }
+    } catch (err) {
+      console.error('Failed to generate report:', err);
+      setReportError(err.message || 'Failed to generate report.');
+      setTimeout(() => setReportError(null), 5000);
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
   
   const greeting = () => {
     const h = new Date().getHours();
@@ -67,10 +101,29 @@ export default function TeacherDashboard({ profile }) {
               <button className="btn-glow px-6 py-3 flex items-center gap-2">
                 <Plus className="w-4 h-4" /> Broadcast Announcement
               </button>
-              <button className="bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-2xl font-bold border border-white/20 text-sm transition-all">
-                Generate Reports
+              <button 
+                onClick={handleGenerateReport}
+                disabled={generatingReport}
+                className="bg-white/10 hover:bg-white/20 disabled:opacity-50 text-white px-6 py-3 rounded-2xl font-bold border border-white/20 text-sm transition-all flex items-center gap-2"
+              >
+                {generatingReport ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Generating...
+                  </>
+                ) : reportSuccess ? (
+                  'Downloaded ✓'
+                ) : (
+                  <>
+                    <Download className="w-4 h-4" /> Generate Reports
+                  </>
+                )}
               </button>
             </div>
+            {reportError && (
+              <p className="text-red-300 text-xs mt-2 font-medium bg-red-950/40 px-3 py-1.5 rounded-lg border border-red-500/30 inline-block">
+                ⚠ {reportError}
+              </p>
+            )}
           </div>
         </motion.div>
 
@@ -85,13 +138,13 @@ export default function TeacherDashboard({ profile }) {
               <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
                 <p className="text-xs text-primary font-bold mb-1">Concept Difficulty Alert</p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  "Recursive Trees" has the lowest performance index (42%). Recommend scheduling a revision session.
+                  &quot;Recursive Trees&quot; has the lowest performance index (42%). Recommend scheduling a revision session.
                 </p>
               </div>
               <div className="p-3 rounded-2xl bg-emerald-500/5 border border-emerald-500/10">
                 <p className="text-xs text-emerald-500 dark:text-emerald-400 font-bold mb-1">Top Performer Growth</p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  5 students moved from 'Medium' to 'Low' risk after the last lab session.
+                  5 students moved from &apos;Medium&apos; to &apos;Low&apos; risk after the last lab session.
                 </p>
               </div>
             </div>

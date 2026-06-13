@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Plus, Edit3, Trash2, X, Check, ArrowUpDown, Calendar, AlertTriangle, Bookmark, Loader2, Target, Sparkles, Download, Eye, FileText, ExternalLink } from 'lucide-react';
+import { Plus, Edit3, Trash2, X, Check, ArrowUpDown, Calendar, AlertTriangle, Bookmark, Loader2, Target, Sparkles, Download, Eye, FileText, ExternalLink, Users } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useAuth } from '@/context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -414,6 +414,7 @@ function StudentAssignments() {
     setLoading(false);
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   const sorted = [...assignments].sort((a, b) => {

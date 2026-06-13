@@ -39,6 +39,7 @@ app.use('/api/events',        require('./routes/events'));
 app.use('/api/notes',         require('./routes/notes'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/chat',          require('./routes/chat'));
+app.use('/api/reports',       require('./routes/reports'));
 
 // ── Health Check ──────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

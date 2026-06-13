@@ -1,20 +1,39 @@
 'use client';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingBag, Search, Tag, Filter, ShieldCheck, MessageCircle, AlertCircle } from 'lucide-react';
+import { ShoppingBag, Search, Tag, Filter, ShieldCheck, MessageCircle, AlertCircle, X } from 'lucide-react';
 
-const mockListings = [
-  { id: 1, title: 'Calculus Early Transcendentals 9th Ed', price: 45, seller: 'Sarah L.', condition: 'Like New', category: 'Books', date: '2h ago' },
-  { id: 2, title: 'IKEA Desk Lamp (White)', price: 15, seller: 'Mark D.', condition: 'Good', category: 'Dorm', date: '5h ago' },
-  { id: 3, title: 'Biology 101 Midterm Notes (A+ Grade)', price: 10, seller: 'Emily R.', condition: 'Digital', category: 'Notes', date: '1d ago' },
-  { id: 4, title: 'Mini Fridge (Perfect for dorms)', price: 60, seller: 'James K.', condition: 'Fair', category: 'Appliances', date: '2d ago' },
-  { id: 5, title: 'Intro to Python Textbook', price: 30, seller: 'Alex V.', condition: 'Good', category: 'Books', date: '3d ago' },
+const initialListings = [
+  { id: 1, title: 'Calculus Early Transcendentals 9th Ed', price: 45, seller: 'Sarah L.', condition: 'Like New', category: 'Books', date: '2h ago', image: '/images/calculus_book.png' },
+  { id: 2, title: 'IKEA Desk Lamp (White)', price: 15, seller: 'Mark D.', condition: 'Good', category: 'Dorm', date: '5h ago', image: '/images/desk_lamp.png' },
+  { id: 3, title: 'Biology 101 Midterm Notes (A+ Grade)', price: 10, seller: 'Emily R.', condition: 'Digital', category: 'Notes', date: '1d ago', image: '/images/biology_notes.png' },
+  { id: 4, title: 'Mini Fridge (Perfect for dorms)', price: 60, seller: 'James K.', condition: 'Fair', category: 'Appliances', date: '2d ago', image: '/images/mini_fridge.png' },
+  { id: 5, title: 'Intro to Python Textbook', price: 30, seller: 'Alex V.', condition: 'Good', category: 'Books', date: '3d ago', image: '/images/python_book.png' },
 ];
 
 export default function MarketplacePage() {
+  const [listings, setListings] = useState(initialListings);
   const [filter, setFilter] = useState('All');
+  const [showModal, setShowModal] = useState(false);
+  const [newItem, setNewItem] = useState({ title: '', price: '', condition: 'Good', category: 'Books' });
   
-  const filtered = filter === 'All' ? mockListings : mockListings.filter(i => i.category === filter);
+  const filtered = filter === 'All' ? listings : listings.filter(i => i.category === filter);
+
+  const handlePost = (e) => {
+    e.preventDefault();
+    const post = {
+      id: Date.now(),
+      title: newItem.title,
+      price: Number(newItem.price),
+      seller: 'You',
+      condition: newItem.condition,
+      category: newItem.category,
+      date: 'Just now',
+    };
+    setListings([post, ...listings]);
+    setShowModal(false);
+    setNewItem({ title: '', price: '', condition: 'Good', category: 'Books' });
+  };
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">
@@ -62,11 +81,11 @@ export default function MarketplacePage() {
               className={`w-full text-left px-4 py-3 rounded-xl font-bold transition-all border ${filter === cat ? 'bg-white border-indigo-200 text-indigo-600 shadow-sm' : 'border-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-900'}`}
             >
               {cat}
-              {cat === 'All' && <span className="float-right bg-gray-100 text-gray-500 px-2 py-0.5 rounded-md text-xs">{mockListings.length}</span>}
+              {cat === 'All' && <span className="float-right bg-gray-100 text-gray-500 px-2 py-0.5 rounded-md text-xs">{listings.length}</span>}
             </button>
           ))}
           
-          <button className="w-full mt-6 bg-gray-900 hover:bg-black text-white px-4 py-3 rounded-xl font-bold transition-colors shadow-lg shadow-gray-900/20 flex items-center justify-center gap-2">
+          <button onClick={() => setShowModal(true)} className="w-full mt-6 bg-gray-900 hover:bg-black text-white px-4 py-3 rounded-xl font-bold transition-colors shadow-lg shadow-gray-900/20 flex items-center justify-center gap-2">
             <Tag className="w-4 h-4" /> Post New Item
           </button>
         </div>
@@ -83,11 +102,17 @@ export default function MarketplacePage() {
                 transition={{ duration: 0.2 }}
                 className="bg-white/80 backdrop-blur-md rounded-2xl border border-gray-100/50 shadow-sm hover:shadow-xl hover:shadow-indigo-500/10 hover:border-indigo-100 transition-all overflow-hidden flex flex-col group"
               >
-                {/* Image Placeholder */}
+                {/* Image */}
                 <div className="h-40 bg-gray-100 relative w-full overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-br from-gray-200 to-gray-100" />
-                  <div className="absolute inset-0 opacity-10 bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
-                  <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg text-xs font-bold text-gray-900 shadow-sm flex items-center gap-1">
+                  {item.image ? (
+                    <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <>
+                      <div className="absolute inset-0 bg-gradient-to-br from-gray-200 to-gray-100" />
+                      <div className="absolute inset-0 opacity-10 bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
+                    </>
+                  )}
+                  <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg text-xs font-bold text-gray-900 shadow-sm flex items-center gap-1 z-10">
                     {item.condition}
                   </div>
                 </div>
@@ -125,6 +150,57 @@ export default function MarketplacePage() {
         </div>
 
       </div>
+
+      {/* Modal */}
+      <AnimatePresence>
+        {showModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl relative"
+            >
+              <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-900 bg-gray-100 p-2 rounded-full transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+              
+              <h2 className="text-2xl font-black text-gray-900 mb-6">Post New Item</h2>
+              
+              <form onSubmit={handlePost} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">Title</label>
+                  <input required type="text" value={newItem.title} onChange={e => setNewItem({...newItem, title: e.target.value})} className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 font-medium" placeholder="e.g., Graphing Calculator" />
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1">Price ($)</label>
+                    <input required type="number" min="0" value={newItem.price} onChange={e => setNewItem({...newItem, price: e.target.value})} className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 font-medium" placeholder="e.g., 25" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1">Condition</label>
+                    <select value={newItem.condition} onChange={e => setNewItem({...newItem, condition: e.target.value})} className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 font-medium bg-white">
+                      {['New', 'Like New', 'Good', 'Fair', 'Digital'].map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">Category</label>
+                  <select value={newItem.category} onChange={e => setNewItem({...newItem, category: e.target.value})} className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 font-medium bg-white">
+                    {['Books', 'Notes', 'Dorm', 'Appliances', 'Electronics'].map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                
+                <button type="submit" className="w-full mt-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition-colors shadow-lg shadow-indigo-500/30">
+                  Publish Listing
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
